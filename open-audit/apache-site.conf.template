@@ -1,0 +1,44 @@
+<VirtualHost *:80>
+    ServerName ${DOMAIN}
+
+    Alias /.well-known/acme-challenge/ /var/www/certbot/.well-known/acme-challenge/
+    <Directory "/var/www/certbot/.well-known/acme-challenge/">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [END,NE,R=301]
+
+    ErrorLog ${APACHE_LOG_DIR}/open-audit-http-error.log
+    CustomLog ${APACHE_LOG_DIR}/open-audit-http-access.log combined
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName ${DOMAIN}
+
+    DocumentRoot /usr/local/open-audit/public
+    Alias /open-audit /usr/local/open-audit/public
+    Alias /icons/ /usr/local/open-audit/public/icons/
+
+    SSLEngine on
+    SSLCertificateFile /etc/letsencrypt/live/${DOMAIN}/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/${DOMAIN}/privkey.pem
+    SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+    SSLHonorCipherOrder off
+
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    <Directory "/usr/local/open-audit/public">
+        Options FollowSymLinks
+        AllowOverride All
+        Include /etc/apache2/conf-available/open-audit-access.conf
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/open-audit-ssl-error.log
+    CustomLog ${APACHE_LOG_DIR}/open-audit-ssl-access.log combined
+</VirtualHost>

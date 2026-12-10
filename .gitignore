@@ -1,0 +1,22 @@
+# 環境固有の機密情報
+.env
+*.htpasswd
+.htpasswd
+
+# バックアップ・永続データ・証明書（秘密鍵含む）
+backups/*
+!backups/.gitkeep
+certbot/
+letsencrypt/
+data/
+logs/
+
+# 検証用の一時ファイル・バックアップ元
+*.xml
+*.orig
+*.bak
+*.log
+
+# Basic認証ファイル
+auth/*
+!auth/.gitkeep

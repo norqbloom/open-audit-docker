@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${DOMAIN:=audit.noqlix.com}"
+: "${DB_PORT:=3306}"
+: "${DB_NAME:=openaudit}"
+: "${DB_USER:=openaudit}"
+: "${DB_PASS:?DB_PASS must be set}"
+: "${ALLOWED_IPS:=all}"
+: "${ENABLE_BASIC_AUTH:=false}"
+: "${TZ:=Asia/Tokyo}"
+
+ln -snf "/usr/share/zoneinfo/${TZ}" /etc/localtime
+echo "${TZ}" > /etc/timezone
+
+# 1. 書き込み対象ディレクトリと Certbot 用ディレクトリの準備
+mkdir -p /var/www/certbot/.well-known/acme-challenge
+chown -R root:www-data /usr/local/open-audit
+for dir in \
+    /usr/local/open-audit/app/Attachments \
+    /usr/local/open-audit/other/scripts \
+    /usr/local/open-audit/public/custom_images \
+    /usr/local/open-audit/writable
+do
+    mkdir -p "${dir}"
+    chown -R www-data:www-data "${dir}"
+    chmod -R 0775 "${dir}"
+done
+
+# 2. CodeIgniter 4 用 .env の生成 (default と nodebug の両方を設定)
+cat > /usr/local/open-audit/.env <<ENVEOF
+CI_ENVIRONMENT = production
+app.baseURL = 'https://${DOMAIN}/'
+
+database.default.hostname = 127.0.0.1
+database.default.database = ${DB_NAME}
+database.default.username = ${DB_USER}
+database.default.password = '${DB_PASS}'
+database.default.DBDriver = MySQLi
+database.default.port = ${DB_PORT}
+
+database.nodebug.hostname = 127.0.0.1
+database.nodebug.database = ${DB_NAME}
+database.nodebug.username = ${DB_USER}
+database.nodebug.password = '${DB_PASS}'
+database.nodebug.DBDriver = MySQLi
+database.nodebug.port = ${DB_PORT}
+ENVEOF
+chown root:www-data /usr/local/open-audit/.env
+chmod 0640 /usr/local/open-audit/.env
+
+# 3. MariaDB待機と初期スキーマ投入 (--skip-ssl でローカル接続)
+echo "Waiting for MariaDB on 127.0.0.1:${DB_PORT}..."
+until mariadb --skip-ssl -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" "${DB_NAME}" -e "SELECT 1" >/dev/null 2>&1; do
+    sleep 2
+done
+
+TABLE_COUNT=$(mariadb --skip-ssl -N -s -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" \
+    -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}';")
+
+if [ "${TABLE_COUNT}" -eq 0 ]; then
+    echo "Importing initial Open-AudIT database schema..."
+    mariadb --skip-ssl -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" "${DB_NAME}" \
+        < /usr/local/open-audit/other/open-audit.sql
+    echo "Database schema imported."
+fi
+
+# 4. アクセス制限設定の生成 (127.0.0.1 と ::1 は常に内部通信用に許可)
+CLEAN_IPS=$(echo "${ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
+ACCESS_CONF="/etc/apache2/conf-available/open-audit-access.conf"
+{
+    if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
+        if [ ! -f /etc/apache2/auth/.htpasswd ]; then
+            echo "ERROR: ENABLE_BASIC_AUTH=true ですが ./auth/.htpasswd が存在しません。" >&2
+            exit 1
+        fi
+        echo "AuthType Basic"
+        echo 'AuthName "Restricted Open-AudIT"'
+        echo "AuthUserFile /etc/apache2/auth/.htpasswd"
+    fi
+
+    echo "<RequireAll>"
+    if [ "${CLEAN_IPS}" = "all" ] || [ -z "${CLEAN_IPS}" ]; then
+        echo "    Require all granted"
+    else
+        echo "    <RequireAny>"
+        echo "        Require ip 127.0.0.1"
+        echo "        Require ip ::1"
+        for ip in ${CLEAN_IPS}; do
+            echo "        Require ip ${ip}"
+        done
+        echo "    </RequireAny>"
+    fi
+
+    if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
+        echo "    Require valid-user"
+    fi
+    echo "</RequireAll>"
+} > "${ACCESS_CONF}"
+
+# 5. Apache VirtualHost生成
+echo "ServerName ${DOMAIN}" > /etc/apache2/conf-available/servername.conf
+a2enconf servername >/dev/null
+
+envsubst '${DOMAIN}' \
+    < /etc/apache2/sites-available/open-audit.conf.template \
+    > /etc/apache2/sites-available/open-audit.conf
+a2ensite open-audit >/dev/null
+
+# 6. Certbot取得前の初回起動用ダミー証明書作成
+CERT_DIR="/etc/letsencrypt/live/${DOMAIN}"
+if [ ! -f "${CERT_DIR}/fullchain.pem" ] || [ ! -f "${CERT_DIR}/privkey.pem" ]; then
+    echo "Creating temporary self-signed certificate for ${DOMAIN}..."
+    mkdir -p "${CERT_DIR}"
+    openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+        -keyout "${CERT_DIR}/privkey.pem" \
+        -out "${CERT_DIR}/fullchain.pem" \
+        -subj "/CN=${DOMAIN}" >/dev/null 2>&1
+fi
+
+# 7. 古いPIDの削除・設定構文チェック・Apacheフォアグラウンド実行
+rm -f /var/run/apache2/apache2.pid /var/run/crond.pid
+apache2ctl configtest
+cron
+exec apache2ctl -D FOREGROUND

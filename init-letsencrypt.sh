@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DRY_RUN_ONLY=false
+if [ "${1:-}" = "--dry-run" ]; then
+    DRY_RUN_ONLY=true
+fi
+
+set -a
+source ./.env
+set +a
+
+echo "1. DB と Open-AudIT (Apache) をビルド・起動します..."
+mkdir -p ./auth
+touch ./auth/.gitkeep
+docker compose up -d --build db open-audit
+
+echo "2. open-audit コンテナの起動完了を待機しています..."
+for i in $(seq 1 30); do
+    STATUS=$(docker inspect -f '{{.State.Status}}' open-audit-web 2>/dev/null || echo "starting")
+    if [ "${STATUS}" = "running" ] && docker compose exec -T open-audit pgrep -x apache2 >/dev/null 2>&1; then
+        echo "Apache プロセスの稼働を確認しました。"
+        break
+    fi
+    if [ "${i}" -eq 30 ]; then
+        echo "ERROR: open-audit コンテナが正常起動しませんでした。ログを確認してください:" >&2
+        docker compose logs --tail=40 open-audit
+        exit 1
+    fi
+    sleep 2
+done
+
+echo "3. Certbot ドライラン (--dry-run) で疎通・認証テストを実行します (${DOMAIN})..."
+# ※ dry-run 中は仮証明書を削除しないため、失敗しても Apache は停止しません
+docker compose run --rm --entrypoint certbot certbot certonly \
+    --webroot -w /var/www/certbot \
+    -d "${DOMAIN}" \
+    --email "${LETSENCRYPT_EMAIL}" \
+    --rsa-key-size 4096 \
+    --agree-tos \
+    --no-eff-email \
+    --non-interactive \
+    --dry-run
+
+echo "ドライラン成功: Let's Encrypt ステージング環境からの認証が正常に通りました。"
+
+if [ "${DRY_RUN_ONLY}" = "true" ]; then
+    echo "--dry-run モードのため、本番証明書の取得はスキップして終了します。"
+    echo "本番証明書を取得する場合は引数なしで ./init-letsencrypt.sh を実行してください。"
+    exit 0
+fi
+
+echo "4. 仮の自己署名証明書を削除して、本番の SSL 証明書を取得します..."
+docker compose run --rm --entrypoint /bin/sh certbot -c \
+    "rm -rf /etc/letsencrypt/live/${DOMAIN} /etc/letsencrypt/archive/${DOMAIN} /etc/letsencrypt/renewal/${DOMAIN}.conf"
+
+docker compose run --rm --entrypoint certbot certbot certonly \
+    --webroot -w /var/www/certbot \
+    -d "${DOMAIN}" \
+    --email "${LETSENCRYPT_EMAIL}" \
+    --rsa-key-size 4096 \
+    --agree-tos \
+    --no-eff-email \
+    --non-interactive
+
+echo "5. Apache に本番証明書を反映し、自動更新用 certbot コンテナを起動します..."
+docker compose exec open-audit apache2ctl graceful
+docker compose up -d certbot
+
+echo "完了: https://${DOMAIN} でアクセス可能です。"
