@@ -4388,7 +4388,7 @@ if [ -z $(echo "$skip_sections" | grep "executable,") ]; then
 						'Ubuntu' | 'Debian' | 'LinuxMint' | 'Raspbian' )
 							package=$(dpkg -S "$file" 2>/dev/null | cut -d: -f1)
 						;;
-						'CentOS' | 'RedHat' | 'Fedora' | 'Suse' | 'Amazon' | 'Mariner' | 'AlmaLinux' )
+						'CentOS' | 'RedHat' | 'Fedora' | 'Suse' | 'Amazon' | 'Mariner' | 'AlmaLinux' | 'Rocky' )
 							package=$(rpm -qf "$file" 2>/dev/null | grep -v "is not owned by any package")
 						;;
 					esac

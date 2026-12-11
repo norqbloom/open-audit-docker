@@ -6,9 +6,22 @@ if [ "${1:-}" = "--dry-run" ]; then
     DRY_RUN_ONLY=true
 fi
 
+if [ ! -f ./.env ]; then
+    echo "ERROR: .env ファイルが見つかりません。cp .env.example .env で作成し設定してください。" >&2
+    exit 1
+fi
+
 set -a
 source ./.env
 set +a
+
+: "${DOMAIN:?ERROR: .env に DOMAIN が設定されていません}"
+: "${LETSENCRYPT_EMAIL:?ERROR: .env に LETSENCRYPT_EMAIL が設定されていません}"
+
+if [[ "${DOMAIN}" == *"example.com"* ]] || [[ "${LETSENCRYPT_EMAIL}" == *"example.com"* ]]; then
+    echo "ERROR: DOMAIN または LETSENCRYPT_EMAIL がサンプル値 (example.com) のままです。.env を編集してください。" >&2
+    exit 1
+fi
 
 echo "1. DB と Open-AudIT (Apache) をビルド・起動します..."
 mkdir -p ./auth
@@ -65,6 +78,6 @@ docker compose run --rm --entrypoint certbot certbot certonly \
 
 echo "5. Apache に本番証明書を反映し、自動更新用 certbot コンテナを起動します..."
 docker compose exec open-audit apache2ctl graceful
-docker compose up -d certbot
+docker compose up -d certbot db-backup
 
 echo "完了: https://${DOMAIN} でアクセス可能です。"

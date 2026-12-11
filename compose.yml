@@ -45,7 +45,6 @@ services:
       - oa_attachments:/usr/local/open-audit/app/Attachments
       - oa_writable:/usr/local/open-audit/writable
       - oa_custom_images:/usr/local/open-audit/public/custom_images
-      - oa_scripts:/usr/local/open-audit/other/scripts
       - ./auth:/etc/apache2/auth:ro
 
   certbot:
@@ -76,7 +75,7 @@ services:
       - ./db-backup.sh:/usr/local/bin/db-backup.sh:ro
       - oa_attachments:/mnt/volumes/attachments:ro
       - oa_custom_images:/mnt/volumes/custom_images:ro
-      - oa_scripts:/mnt/volumes/scripts:ro
+      - ./scripts:/mnt/volumes/scripts:ro
       - certbot_conf:/mnt/volumes/letsencrypt:ro
     entrypoint: ["/usr/local/bin/db-backup.sh"]
 
@@ -87,4 +86,3 @@ volumes:
   oa_attachments:
   oa_writable:
   oa_custom_images:
-  oa_scripts:

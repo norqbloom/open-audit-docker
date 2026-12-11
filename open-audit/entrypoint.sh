@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${DOMAIN:=audit.noqlix.com}"
+: "${DOMAIN:?DOMAIN must be set in .env}"
 : "${DB_PORT:=3306}"
 : "${DB_NAME:=openaudit}"
 : "${DB_USER:=openaudit}"
-: "${DB_PASS:?DB_PASS must be set}"
+: "${DB_PASS:?DB_PASS must be set in .env}"
 : "${ALLOWED_IPS:=all}"
 : "${ENABLE_BASIC_AUTH:=false}"
 : "${TZ:=Asia/Tokyo}"
@@ -18,7 +18,6 @@ mkdir -p /var/www/certbot/.well-known/acme-challenge
 chown -R root:www-data /usr/local/open-audit
 for dir in \
     /usr/local/open-audit/app/Attachments \
-    /usr/local/open-audit/other/scripts \
     /usr/local/open-audit/public/custom_images \
     /usr/local/open-audit/writable
 do
