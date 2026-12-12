@@ -7,6 +7,7 @@ set -euo pipefail
 : "${DB_USER:=openaudit}"
 : "${DB_PASS:?DB_PASS must be set in .env}"
 : "${ALLOWED_IPS:=all}"
+: "${AUDIT_ALLOWED_IPS:=all}"
 : "${ENABLE_BASIC_AUTH:=false}"
 : "${TZ:=Asia/Tokyo}"
 
@@ -64,37 +65,56 @@ if [ "${TABLE_COUNT}" -eq 0 ]; then
     echo "Database schema imported."
 fi
 
-# 4. アクセス制限設定の生成 (127.0.0.1 と ::1 は常に内部通信用に許可)
+# 4. アクセス制限設定の生成
+#    - 監査データ受信 (POST /input/devices 等) は AUDIT_ALLOWED_IPS で許可 (Basic認証不要)
+#    - Web UI / ログイン画面等は ALLOWED_IPS + Basic認証 で保護
 CLEAN_IPS=$(echo "${ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
+CLEAN_AUDIT_IPS=$(echo "${AUDIT_ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
 ACCESS_CONF="/etc/apache2/conf-available/open-audit-access.conf"
 {
-    if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
-        if [ ! -f /etc/apache2/auth/.htpasswd ]; then
-            echo "ERROR: ENABLE_BASIC_AUTH=true ですが ./auth/.htpasswd が存在しません。" >&2
-            exit 1
-        fi
-        echo "AuthType Basic"
-        echo 'AuthName "Restricted Open-AudIT"'
-        echo "AuthUserFile /etc/apache2/auth/.htpasswd"
-    fi
-
-    echo "<RequireAll>"
-    if [ "${CLEAN_IPS}" = "all" ] || [ -z "${CLEAN_IPS}" ]; then
+    echo '<If "%{REQUEST_METHOD} == '\''POST'\'' && %{REQUEST_URI} =~ m#^/(open-audit/)?(index\.php/)?(input/devices|san/add_san)(/|$)#">'
+    if [ "${CLEAN_AUDIT_IPS}" = "all" ] || [ -z "${CLEAN_AUDIT_IPS}" ]; then
         echo "    Require all granted"
     else
         echo "    <RequireAny>"
         echo "        Require ip 127.0.0.1"
         echo "        Require ip ::1"
-        for ip in ${CLEAN_IPS}; do
+        for ip in ${CLEAN_AUDIT_IPS}; do
             echo "        Require ip ${ip}"
         done
         echo "    </RequireAny>"
     fi
+    echo "</If>"
+
+    echo "<Else>"
+    if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
+        if [ ! -f /etc/apache2/auth/.htpasswd ]; then
+            echo "ERROR: ENABLE_BASIC_AUTH=true ですが ./auth/.htpasswd が存在しません。" >&2
+            exit 1
+        fi
+        echo "    AuthType Basic"
+        echo '    AuthName "Restricted Open-AudIT"'
+        echo "    AuthUserFile /etc/apache2/auth/.htpasswd"
+    fi
+
+    echo "    <RequireAll>"
+    if [ "${CLEAN_IPS}" = "all" ] || [ -z "${CLEAN_IPS}" ]; then
+        echo "        Require all granted"
+    else
+        echo "        <RequireAny>"
+        echo "            Require ip 127.0.0.1"
+        echo "            Require ip ::1"
+        for ip in ${CLEAN_IPS}; do
+            echo "            Require ip ${ip}"
+        done
+        echo "        </RequireAny>"
+    fi
 
     if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
-        echo "    Require valid-user"
+        echo "        Require valid-user"
     fi
-    echo "</RequireAll>"
+    echo "    </RequireAll>"
+    echo "</Else>"
 } > "${ACCESS_CONF}"
 
 # 5. Apache VirtualHost生成
