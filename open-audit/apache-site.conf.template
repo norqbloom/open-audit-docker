@@ -23,6 +23,10 @@
     Alias /open-audit /usr/local/open-audit/public
     Alias /icons/ /usr/local/open-audit/public/icons/
 
+    RewriteEngine On
+    RewriteCond %{QUERY_STRING} ^sub_resource=group&sub_resource_id=([0-9]+)$
+    RewriteRule ^/open-audit/index\.php/devices$ /index.php/groups/%1/execute? [R=301,L]
+
     SSLEngine on
     SSLCertificateFile /etc/letsencrypt/live/${DOMAIN}/fullchain.pem
     SSLCertificateKeyFile /etc/letsencrypt/live/${DOMAIN}/privkey.pem
