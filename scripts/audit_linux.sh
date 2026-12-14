@@ -120,10 +120,6 @@ skip_sections=""
 
 # DO NOT REMOVE THE LINE BELOW
 # Configuration from web UI here
-debugging="1"
-url="https://audit.noqlix.com/index.php/input/devices"
-create_file="n"
-submit_online="y"
 
 ########################################################
 # DEFINE SCRIPT FUNCTIONS                              #

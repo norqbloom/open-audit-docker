@@ -16,7 +16,7 @@ echo "${TZ}" > /etc/timezone
 
 # 1. 書き込み対象ディレクトリと Certbot 用ディレクトリの準備
 mkdir -p /var/www/certbot/.well-known/acme-challenge
-chown -R root:www-data /usr/local/open-audit
+find /usr/local/open-audit -xdev ! -path /usr/local/open-audit/other/audit_linux.sh -exec chown root:www-data {} +
 for dir in \
     /usr/local/open-audit/app/Attachments \
     /usr/local/open-audit/public/custom_images \

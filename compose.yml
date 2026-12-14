@@ -46,6 +46,7 @@ services:
       - oa_writable:/usr/local/open-audit/writable
       - oa_custom_images:/usr/local/open-audit/public/custom_images
       - ./auth:/etc/apache2/auth:ro
+      - ./scripts/audit_linux.sh:/usr/local/open-audit/other/audit_linux.sh:ro
 
   certbot:
     image: certbot/certbot:latest
