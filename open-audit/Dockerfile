@@ -50,8 +50,8 @@ RUN PHP_VER=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;') \
     && printf "memory_limit = 512M\nmax_execution_time = 300\nupload_max_filesize = 50M\npost_max_size = 50M\n" \
        > "/etc/php/${PHP_VER}/apache2/conf.d/99-openaudit.ini"
 
-# Apacheモジュール有効化・セキュリティ設定
-RUN a2enmod rewrite ssl headers authz_host auth_basic \
+# Apacheモジュール有効化・セキュリティ設定 (CMDB用リバースプロキシ含む)
+RUN a2enmod rewrite ssl headers authz_host auth_basic proxy proxy_http \
     && a2dissite 000-default default-ssl \
     && printf "ServerTokens Prod\nServerSignature Off\n" > /etc/apache2/conf-available/security-hardening.conf \
     && a2enconf security-hardening \
@@ -62,6 +62,7 @@ RUN printf "0 4 * * * root /usr/sbin/apache2ctl graceful >/dev/null 2>&1\n" > /e
     && chmod 0644 /etc/cron.d/apache-ssl-reload
 
 COPY apache-site.conf.template /etc/apache2/sites-available/open-audit.conf.template
+COPY cmdb-site.conf.template /etc/apache2/sites-available/cmdb.conf.template
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 

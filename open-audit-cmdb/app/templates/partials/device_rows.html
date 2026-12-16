@@ -1,0 +1,20 @@
+<span id="result-count" class="badge" hx-swap-oob="true">{{ devices|length }} 件</span>
+{% if devices %}
+  {% for d in devices %}
+  <tr>
+    <td>{{ d.id }}</td>
+    <td><strong>{{ d.name }}</strong></td>
+    <td>{{ d.ip }}</td>
+    <td>{{ d.org_name or "-" }}</td>
+    <td>{{ d.os_name or d.os_family or "-" }}</td>
+    {% for cf in custom_fields %}
+    <td>{{ d.custom.get(cf.id) or "-" }}</td>
+    {% endfor %}
+    <td>{{ d.last_seen }}</td>
+  </tr>
+  {% endfor %}
+{% else %}
+  <tr>
+    <td colspan="{{ 6 + custom_fields|length }}" class="empty">条件に一致するデバイスがありません。</td>
+  </tr>
+{% endif %}

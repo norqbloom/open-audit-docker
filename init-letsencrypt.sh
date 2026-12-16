@@ -23,6 +23,17 @@ if [[ "${DOMAIN}" == *"example.com"* ]] || [[ "${LETSENCRYPT_EMAIL}" == *"exampl
     exit 1
 fi
 
+DOMAIN_ARGS=(-d "${DOMAIN}")
+TARGET_DOMAINS="${DOMAIN}"
+if [ -n "${CMDB_DOMAIN:-}" ]; then
+    if [[ "${CMDB_DOMAIN}" == *"example.com"* ]]; then
+        echo "ERROR: CMDB_DOMAIN がサンプル値 (example.com) のままです。.env を編集してください。" >&2
+        exit 1
+    fi
+    DOMAIN_ARGS+=(-d "${CMDB_DOMAIN}")
+    TARGET_DOMAINS="${DOMAIN}, ${CMDB_DOMAIN}"
+fi
+
 echo "1. DB と Open-AudIT (Apache) をビルド・起動します..."
 mkdir -p ./auth
 touch ./auth/.gitkeep
@@ -43,11 +54,11 @@ for i in $(seq 1 30); do
     sleep 2
 done
 
-echo "3. Certbot ドライラン (--dry-run) で疎通・認証テストを実行します (${DOMAIN})..."
+echo "3. Certbot ドライラン (--dry-run) で疎通・認証テストを実行します (${TARGET_DOMAINS})..."
 # ※ dry-run 中は仮証明書を削除しないため、失敗しても Apache は停止しません
 docker compose run --rm --entrypoint certbot certbot certonly \
     --webroot -w /var/www/certbot \
-    -d "${DOMAIN}" \
+    "${DOMAIN_ARGS[@]}" \
     --email "${LETSENCRYPT_EMAIL}" \
     --rsa-key-size 4096 \
     --agree-tos \
@@ -69,15 +80,19 @@ docker compose run --rm --entrypoint /bin/sh certbot -c \
 
 docker compose run --rm --entrypoint certbot certbot certonly \
     --webroot -w /var/www/certbot \
-    -d "${DOMAIN}" \
+    --cert-name "${DOMAIN}" \
+    "${DOMAIN_ARGS[@]}" \
     --email "${LETSENCRYPT_EMAIL}" \
     --rsa-key-size 4096 \
     --agree-tos \
     --no-eff-email \
     --non-interactive
 
-echo "5. Apache に本番証明書を反映し、自動更新用 certbot コンテナを起動します..."
+echo "5. Apache に本番証明書を反映し、CMDB・certbot・db-backup コンテナを起動します..."
 docker compose exec open-audit apache2ctl graceful
-docker compose up -d certbot db-backup
+docker compose up -d --build open-audit-cmdb certbot db-backup
 
 echo "完了: https://${DOMAIN} でアクセス可能です。"
+if [ -n "${CMDB_DOMAIN:-}" ]; then
+    echo "CMDB: https://${CMDB_DOMAIN} でアクセス可能です。"
+fi

@@ -48,6 +48,27 @@ services:
       - ./auth:/etc/apache2/auth:ro
       - ./scripts/audit_linux.sh:/usr/local/open-audit/other/audit_linux.sh:ro
 
+  open-audit-cmdb:
+    build:
+      context: ./open-audit-cmdb
+    container_name: open-audit-cmdb
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CMDB_PORT:-8000}:8000"
+    environment:
+      TZ: ${TZ:-Asia/Tokyo}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-openaudit}
+      DB_USER: ${CMDB_DB_USER:-cmdb_read}
+      DB_PASS: ${CMDB_DB_PASS}
+      OA_BASE_URL: https://${DOMAIN}
+      OA_API_USER: ${OA_API_USER:-}
+      OA_API_PASS: ${OA_API_PASS:-}
+
   certbot:
     image: certbot/certbot:latest
     container_name: open-audit-certbot

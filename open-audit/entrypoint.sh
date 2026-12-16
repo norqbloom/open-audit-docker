@@ -9,6 +9,10 @@ set -euo pipefail
 : "${ALLOWED_IPS:=all}"
 : "${AUDIT_ALLOWED_IPS:=all}"
 : "${ENABLE_BASIC_AUTH:=false}"
+: "${CMDB_DOMAIN:=}"
+: "${CMDB_PORT:=8000}"
+: "${CMDB_ALLOWED_IPS:=${ALLOWED_IPS}}"
+: "${CMDB_ENABLE_BASIC_AUTH:=false}"
 : "${TZ:=Asia/Tokyo}"
 
 ln -snf "/usr/share/zoneinfo/${TZ}" /etc/localtime
@@ -65,7 +69,7 @@ if [ "${TABLE_COUNT}" -eq 0 ]; then
     echo "Database schema imported."
 fi
 
-# 4. アクセス制限設定の生成
+# 4. アクセス制限設定の生成 (Open-AudIT)
 #    - 監査データ受信 (POST /input/devices 等) は AUDIT_ALLOWED_IPS で許可 (Basic認証不要)
 #    - Web UI / ログイン画面等は ALLOWED_IPS + Basic認証 で保護
 CLEAN_IPS=$(echo "${ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
@@ -117,7 +121,40 @@ ACCESS_CONF="/etc/apache2/conf-available/open-audit-access.conf"
     echo "</Else>"
 } > "${ACCESS_CONF}"
 
-# 5. Apache VirtualHost生成
+# 4b. アクセス制限設定の生成 (CMDB)
+CLEAN_CMDB_IPS=$(echo "${CMDB_ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
+CMDB_ACCESS_CONF="/etc/apache2/conf-available/cmdb-access.conf"
+{
+    if [ "${CMDB_ENABLE_BASIC_AUTH}" = "true" ]; then
+        if [ ! -f /etc/apache2/auth/.htpasswd ]; then
+            echo "ERROR: CMDB_ENABLE_BASIC_AUTH=true ですが ./auth/.htpasswd が存在しません。" >&2
+            exit 1
+        fi
+        echo "AuthType Basic"
+        echo 'AuthName "Restricted CMDB"'
+        echo "AuthUserFile /etc/apache2/auth/.htpasswd"
+    fi
+
+    echo "<RequireAll>"
+    if [ "${CLEAN_CMDB_IPS}" = "all" ] || [ -z "${CLEAN_CMDB_IPS}" ]; then
+        echo "    Require all granted"
+    else
+        echo "    <RequireAny>"
+        echo "        Require ip 127.0.0.1"
+        echo "        Require ip ::1"
+        for ip in ${CLEAN_CMDB_IPS}; do
+            echo "        Require ip ${ip}"
+        done
+        echo "    </RequireAny>"
+    fi
+
+    if [ "${CMDB_ENABLE_BASIC_AUTH}" = "true" ]; then
+        echo "    Require valid-user"
+    fi
+    echo "</RequireAll>"
+} > "${CMDB_ACCESS_CONF}"
+
+# 5. Apache VirtualHost生成 (Open-AudIT & CMDB)
 echo "ServerName ${DOMAIN}" > /etc/apache2/conf-available/servername.conf
 a2enconf servername >/dev/null
 
@@ -125,6 +162,16 @@ envsubst '${DOMAIN}' \
     < /etc/apache2/sites-available/open-audit.conf.template \
     > /etc/apache2/sites-available/open-audit.conf
 a2ensite open-audit >/dev/null
+
+if [ -n "${CMDB_DOMAIN}" ]; then
+    export DOMAIN CMDB_DOMAIN CMDB_PORT
+    envsubst '${DOMAIN} ${CMDB_DOMAIN} ${CMDB_PORT}' \
+        < /etc/apache2/sites-available/cmdb.conf.template \
+        > /etc/apache2/sites-available/cmdb.conf
+    a2ensite cmdb >/dev/null
+else
+    a2dissite cmdb >/dev/null 2>&1 || true
+fi
 
 # 6. Certbot取得前の初回起動用ダミー証明書作成
 CERT_DIR="/etc/letsencrypt/live/${DOMAIN}"
