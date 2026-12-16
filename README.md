@@ -1,62 +1,67 @@
-# Open-AudIT Docker Environment
+# Open-AudIT Docker Environment (with CMDB Web UI)
 
-Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用するためのリポジトリです。
+Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + HTMX）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
 
-`.env` によるドメイン・アクセス制御の一元管理、Let's Encrypt による HTTPS 化、日次バックアップ、および Rocky Linux 対応済みの監査スクリプト（GUI ダウンロード連携）を備えています。
+`.env` によるドメイン・アクセス制御の一元管理、Let's Encrypt によるマルチドメイン HTTPS 化、日次バックアップ、および Rocky Linux 対応済みの監査スクリプト（GUI ダウンロード連携）を備えています。
 
 ## 主な特徴
 
-* **ドメイン・設定の一元管理:** `.env` を編集するだけで Apache VirtualHost、CodeIgniter 4 の `app.baseURL`、Certbot の対象ドメインが自動で切り替わります。
-
+* **ドメイン・設定の一元管理:** `.env` を編集するだけで Apache VirtualHost、CodeIgniter 4 の `app.baseURL`、Certbot の対象ドメイン（`DOMAIN` / `CMDB_DOMAIN`）が自動で切り替わります。
 * **管理画面と監査受信の分離制御:**
-
-  * 管理画面（Web UI / ログイン等）は `ALLOWED_IPS` および任意の Basic 認証（`ENABLE_BASIC_AUTH`）で保護します。
-
+  * Open-AudIT 管理画面（Web UI / ログイン等）は `ALLOWED_IPS` および任意の Basic 認証（`ENABLE_BASIC_AUTH`）で保護します。
   * 監視対象サーバーからの監査データ送信（`POST /index.php/input/devices` 等）は `AUDIT_ALLOWED_IPS` により独立して許可できます（Basic 認証不要）。
-
+* **独自 CMDB Web UI（`open-audit-cmdb`）の同梱:**
+  * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS`（および任意の `CMDB_ENABLE_BASIC_AUTH`）で個別にアクセス制御できます。
+  * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
+  * 将来的なデータ追加・編集向けに Open-AudIT JSON API クライアント（`app/oa_api.py`）の土台を備えています。
 * **Rocky Linux 対応済み GUI テンプレート:** `scripts/audit_linux.sh` をコンテナ内の原本へ読み取り専用（`:ro`）でマウントしており、Web UI からダウンロードするだけで「Rocky Linux 対応済み＋環境ごとの送信先 URL 自動挿入済み」のスクリプトを取得できます。
-
 * **グループ URL リダイレクト:** `/open-audit/index.php/devices?sub_resource=group&sub_resource_id=<ID>` へのアクセスを `/index.php/groups/<ID>/execute` へ 301 リダイレクトします。
-
 * **日次バックアップ:** `db-backup` コンテナにより、MariaDB のダンプおよび関連ファイルを `./backups/` 配下へ自動保存します。
 
 ## ディレクトリ構成
 
-```
+```text
 open-audit-docker/
 ├── .env.example                    # 環境変数のテンプレート
 ├── .gitignore                      # 機密情報・バックアップ実ファイルの除外設定
-├── compose.yml                     # Docker Compose 定義（4コンテナ構成）
+├── compose.yml                     # Docker Compose 定義（5コンテナ構成）
 ├── db-backup.sh                    # 日次バックアップ実行スクリプト
-├── init-letsencrypt.sh             # Let's Encrypt 初回SSL証明書取得スクリプト
+├── init-letsencrypt.sh             # Let's Encrypt 初回SSL証明書取得スクリプト（マルチドメイン対応）
 ├── auth/                           # Basic認証用 .htpasswd 配置ディレクトリ
 ├── backups/                        # バックアップ出力先ディレクトリ
 ├── open-audit/
-│   ├── Dockerfile                  # Open-AudIT 6.0.4 イメージ定義
-│   ├── apache-site.conf.template   # Apache VirtualHost テンプレート（envsubst用）
+│   ├── Dockerfile                  # Open-AudIT 6.0.4 イメージ定義（mod_proxy有効化済み）
+│   ├── apache-site.conf.template   # Open-AudIT 用 Apache VirtualHost テンプレート
+│   ├── cmdb-site.conf.template     # CMDB サブドメイン用 Apache VirtualHost テンプレート
 │   └── entrypoint.sh               # 起動時初期化（CI4 .env / アクセス制限 / DB初期化）
+├── open-audit-cmdb/
+│   ├── Dockerfile                  # FastAPI + uvicorn イメージ定義
+│   ├── requirements.txt            # Python 依存パッケージ
+│   └── app/
+│       ├── main.py                 # ルーティング（一覧画面・HTMX部分更新）
+│       ├── db.py                   # MariaDB Read-Only 接続・複合検索クエリ
+│       ├── oa_api.py               # Open-AudIT JSON API クライアント（将来の編集機能用）
+│       └── templates/              # Jinja2 + HTMX テンプレート
 └── scripts/
     └── audit_linux.sh              # Rocky Linux 対応済み監査スクリプト原本（GUI連携用）
-
 ```
 
 ### コンテナ構成
 
-| サービス名 | コンテナ名 | 役割 | 
-| ----- | ----- | ----- | 
-| `open-audit` | `open-audit-web` | Open-AudIT 6.0.4 本体（Apache / PHP） | 
-| `db` | `open-audit-db` | MariaDB 11.4（`127.0.0.1:3306`） | 
-| `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 | 
-| `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ | 
+| サービス名 | コンテナ名 | 役割 |
+|---|---|---|
+| `open-audit` | `open-audit-web` | Open-AudIT 6.0.4 本体（Apache / PHP）＋ CMDB リバースプロキシ |
+| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / HTMX、`127.0.0.1:8000`） |
+| `db` | `open-audit-db` | MariaDB 11.4（`127.0.0.1:3306`） |
+| `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 |
+| `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ |
 
 ## 導入手順（新規環境構築）
 
 ### 前提条件
 
 * Linux サーバー（Docker Engine / Docker Compose プラグイン導入済み）
-
-* 使用するドメインの DNS A レコードがサーバーのグローバル IP を向いていること
-
+* 使用するドメイン（`DOMAIN` および `CMDB_DOMAIN`）の DNS A レコードがサーバーのグローバル IP を向いていること
 * ファイアウォール等で TCP `80` / `443` 番ポートが開放されていること
 
 ### 1. リポジトリの取得と `.env` の作成
@@ -68,20 +73,26 @@ cp .env.example .env
 vi .env
 ```
 
-`.env` で最低限以下を環境に合わせて設定してください。
+`.env` で環境に合わせて以下を設定してください。
 
-| 変数名 | 説明 | 設定例 | 
-| ----- | ----- | ----- | 
-| `DOMAIN` | Open-AudIT にアクセスする FQDN | `audit.example.com` | 
-| `DB_NAME` / `DB_USER` / `DB_PASS` | MariaDB の接続情報 | 任意の強固なパスワード | 
-| `ALLOWED_IPS` | 管理画面へのアクセス許可 IP（スペース区切り。全許可は `all`） | `"203.0.113.10 198.51.100.0/24"` | 
-| `AUDIT_ALLOWED_IPS` | 監査データ POST 送信元の許可 IP（全許可は `all`） | `"all"` | 
-| `ENABLE_BASIC_AUTH` | 管理画面の Basic 認証有効化（`true` / `false`） | `false` | 
-| `TZ` | タイムゾーン | `Asia/Tokyo` | 
+| 変数名 | 説明 | 設定例 |
+|---|---|---|
+| `DOMAIN` | Open-AudIT にアクセスする FQDN | `audit.example.com` |
+| `DB_NAME` / `DB_USER` / `DB_PASS` / `DB_ROOT_PASS` | MariaDB の接続情報 | 任意の強固なパスワード |
+| `ALLOWED_IPS` | Open-AudIT 管理画面の許可 IP（スペース区切り。全許可は `all`） | `"203.0.113.10 198.51.100.0/24"` |
+| `AUDIT_ALLOWED_IPS` | 監査データ POST 送信元の許可 IP（全許可は `all`） | `"all"` |
+| `ENABLE_BASIC_AUTH` | Open-AudIT 管理画面の Basic 認証有効化（`true` / `false`） | `false` |
+| `CMDB_DOMAIN` | 独自 CMDB Web UI にアクセスする FQDN（空なら無効） | `cmdb.example.com` |
+| `CMDB_PORT` | ホスト内部で CMDB が待ち受けるポート | `8000` |
+| `CMDB_ALLOWED_IPS` | CMDB 画面の許可 IP（スペース区切り） | `"127.0.0.1 ::1 203.0.113.10"` |
+| `CMDB_ENABLE_BASIC_AUTH` | CMDB 画面の Basic 認証有効化（`true` / `false`） | `false` |
+| `CMDB_DB_USER` / `CMDB_DB_PASS` | CMDB が使用する MariaDB Read-Only ユーザー情報 | `cmdb_read` / 任意のパスワード |
+| `OA_API_USER` / `OA_API_PASS` | 将来の API 編集機能用アカウント（閲覧のみなら空で可） | `api_read` / 任意 |
+| `TZ` | タイムゾーン | `Asia/Tokyo` |
 
 ### 2. （任意）Basic 認証ファイルの作成
 
-`ENABLE_BASIC_AUTH=true` にする場合は、`auth/.htpasswd` を作成します。
+`ENABLE_BASIC_AUTH=true` または `CMDB_ENABLE_BASIC_AUTH=true` にする場合は、`auth/.htpasswd` を作成します。
 
 ```bash
 # httpd-tools (RHEL系) または apache2-utils (Debian系) の htpasswd を使用
@@ -95,30 +106,57 @@ docker compose up -d --build
 docker compose ps
 ```
 
-初回起動時は `entrypoint.sh` が MariaDB の起動を待機し、初期スキーマ投入と一時的な自己署名証明書（ダミー証明書）の作成を自動で行います。
+初回起動時は `entrypoint.sh` が MariaDB の起動を待機し、初期スキーマ投入と一時的な自己署名証明書（ダミー証明書）の作成を自動で行います。全コンテナが `Up`（`db` は `healthy`）になっていることを確認してください。
 
-全コンテナが `Up`（`db` は `healthy`）になっていることを確認してください。
+### 4. MariaDB に CMDB 用 Read-Only ユーザーを作成
 
-### 4. Let's Encrypt SSL 証明書の初回取得
+`open-audit-cmdb` からデータベースを安全に参照するため、`SELECT` 権限のみを持つ専用ユーザーを作成します。
+
+```bash
+set -a && source .env && set +a
+docker compose exec -T db mariadb -u root -p"${DB_ROOT_PASS}" -e "
+  CREATE USER IF NOT EXISTS '${CMDB_DB_USER}'@'%' IDENTIFIED BY '${CMDB_DB_PASS}';
+  ALTER USER '${CMDB_DB_USER}'@'%' IDENTIFIED BY '${CMDB_DB_PASS}';
+  GRANT SELECT ON \`${DB_NAME}\`.* TO '${CMDB_DB_USER}'@'%';
+  FLUSH PRIVILEGES;
+"
+```
+
+### 5. Let's Encrypt SSL 証明書の取得
+
+#### 新規構築時（初回取得）
+
+`CMDB_DOMAIN` が `.env` に設定されていれば、`DOMAIN` と `CMDB_DOMAIN` のマルチドメイン証明書を自動取得します。
 
 ```bash
 ./init-letsencrypt.sh
 ```
 
-完了後、`https://<DOMAIN>/` にブラウザでアクセスし、正規の SSL 証明書で Open-AudIT のログイン画面が表示されることを確認します。
+#### 既存の Open-AudIT 環境へ後から `CMDB_DOMAIN` を追加する場合
+
+```bash
+set -a && source .env && set +a
+docker compose run --rm --entrypoint certbot certbot certonly \
+  --webroot -w /var/www/certbot \
+  --cert-name "${DOMAIN}" \
+  --expand \
+  -d "${DOMAIN}" \
+  -d "${CMDB_DOMAIN}"
+
+docker compose exec open-audit apache2ctl graceful
+```
+
+完了後、`https://<DOMAIN>/` および `https://<CMDB_DOMAIN>/` にブラウザでアクセスし、正規の SSL 証明書で画面が表示されることを確認します。
 
 ## 監査スクリプトの運用方法（GUI 連携）
 
 `scripts/audit_linux.sh` はコンテナ内の `/usr/local/open-audit/other/audit_linux.sh` に読み取り専用でマウントされています。
-
-（標準の `Open-AudIT_6.0.4` からの変更点は、Rocky Linux の OS 名正規化および `SOFTWARE` / `EXECUTABLES` セクションへの `'Rocky'` 追加のみです。）
+（標準の `Open-AudIT_6.0.4` からの変更点は、Rocky Linux の OS 名正規化および `EXECUTABLES` セクションへの `'Rocky'` 追加のみです。）
 
 ### 監視対象 Linux サーバーの登録手順
 
 1. Open-AudIT の Web UI にログインし、Linux 用監査スクリプト（`audit_linux.sh`）をダウンロードします。
-
    * ダウンロード時に `# Configuration from web UI here` の直下へ、その環境の `url` や `submit_online="y"` が自動挿入されます。
-
 2. ダウンロードしたスクリプトを監視対象サーバーへ配置し、実行します。
 
 ```bash
@@ -134,25 +172,28 @@ sudo bash ./audit_linux.sh
 ```
 
 > **デバッグ実行:** 登録されない場合は `debugging=4` を付けて実行すると、`curl` の通信結果とサーバーからの応答本文が画面に表示されます。
->
 > ```bash
 > sudo bash ./audit_linux.sh debugging=4
 > ```
 
 ## 設定変更・メンテナンス手順
 
-### `.env`（IP 制限やドメイン）を変更した場合
+### `.env`（IP 制限やドメイン、CMDB 設定）を変更した場合
 
 ```bash
-docker compose up -d --force-recreate open-audit
+docker compose up -d --force-recreate open-audit open-audit-cmdb
 docker compose exec open-audit apache2ctl configtest
 ```
 
-### `open-audit/` 配下（Dockerfile / entrypoint.sh / Apache テンプレート）を変更した場合
+### `open-audit/` または `open-audit-cmdb/` 配下のコードを変更した場合
 
 ```bash
+# Open-AudIT (Apache) 側を変更した場合
 docker compose up -d --build --force-recreate open-audit
 docker compose exec open-audit apache2ctl configtest
+
+# CMDB Web UI 側を変更した場合
+docker compose up -d --build --force-recreate open-audit-cmdb
 ```
 
 ### 全ファイルの静的チェック（コミット前確認）
@@ -167,7 +208,7 @@ done
 docker compose config --quiet && echo "OK: compose.yml"
 
 # CRLF 混入チェック
-grep -rn $'\r' compose.yml db-backup.sh init-letsencrypt.sh open-audit/ scripts/ || echo "OK: CRLFなし"
+grep -rn $'\r' compose.yml db-backup.sh init-letsencrypt.sh open-audit/ open-audit-cmdb/ scripts/ || echo "OK: CRLFなし"
 ```
 
 ## バックアップ・リストア手順
@@ -202,7 +243,7 @@ zcat "${BACKUP_SQL}" | docker compose exec -T db mariadb --skip-ssl -u "${DB_USE
 docker compose start open-audit
 ```
 
-*確認:* ブラウザで Open-AudIT にログインし、登録済みのデバイス一覧や設定が復元されていることを確認してください。
+*確認:* ブラウザで Open-AudIT および CMDB にアクセスし、登録済みのデバイス一覧や設定が復元されていることを確認してください。
 
 ### 3. 関連ファイル（Attachments / custom_images 等）のリストア手順
 
@@ -230,7 +271,8 @@ docker compose ps
 
 # 各コンテナのログ確認（直近50行 / リアルタイム追従）
 docker compose logs --tail=50 open-audit
-docker compose logs -f open-audit
+docker compose logs --tail=50 open-audit-cmdb
+docker compose logs -f open-audit-cmdb
 docker compose logs --tail=50 db
 docker compose logs --tail=50 certbot
 docker compose logs --tail=50 db-backup
@@ -243,56 +285,35 @@ docker compose logs --tail=50 db-backup
 docker compose exec open-audit tail -n 50 /var/log/apache2/open-audit-ssl-access.log
 docker compose exec open-audit tail -n 50 /var/log/apache2/open-audit-ssl-error.log
 
-# リアルタイムでアクセスログを追う（監査スクリプト送信時のステータス確認に有効）
-docker compose exec open-audit tail -f /var/log/apache2/open-audit-ssl-access.log
-
 # Apache 設定構文と VirtualHost の確認
 docker compose exec open-audit apache2ctl configtest
 docker compose exec open-audit apache2ctl -S
 
-# 生成されたアクセス制限設定（ALLOWED_IPS / AUDIT_ALLOWED_IPS）の確認
+# 生成されたアクセス制限設定の確認（Open-AudIT / CMDB）
 docker compose exec open-audit cat /etc/apache2/conf-available/open-audit-access.conf
+docker compose exec open-audit cat /etc/apache2/conf-available/cmdb-access.conf
 ```
 
 ### 3. Open-AudIT（CodeIgniter 4）アプリケーションログの確認
 
 ```bash
-# アプリケーションログ一覧と最新ログの確認
 docker compose exec open-audit ls -lt /usr/local/open-audit/writable/logs/
 docker compose exec open-audit tail -n 50 /usr/local/open-audit/writable/logs/log-$(date +%Y-%m-%d).log
 ```
 
 ### 4. よくある症状と確認ポイント
 
+* **CMDB 画面で `Internal Server Error`（HTTP 500）が出る**
+  1. `docker compose logs --tail=60 open-audit-cmdb` で Traceback を確認します。
+  2. `Access denied for user 'cmdb_read'` の場合：導入手順 4 の MariaDB Read-Only ユーザー作成・パスワード再設定を実行し、`docker compose up -d --force-recreate open-audit-cmdb` で再起動します。
+  3. コンテナ単体の疎通確認：`curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/` で `200` が返るか確認します。
 * **別サーバーから `audit_linux.sh` を実行しても登録されない**
-
   1. 対象サーバーで `sudo bash ./audit_linux.sh debugging=4` を実行し、レスポンスを確認します。
-
   2. `403 Forbidden` の場合：`.env` の `AUDIT_ALLOWED_IPS` に送信元 IP（または `all`）が含まれているか確認し、コンテナを再作成します。
-
   3. 送信処理自体がスキップされる場合：対象サーバーに `which` と `curl`（または `wget`）がインストールされているか確認します。
-
-  4. `HTTP 200` だが Web UI に出ない場合：Apache アクセスログで `POST /index.php/input/devices` が `200` になっているか、および CodeIgniter 4 のログにエラーが出ていないか確認します。
-
 * **`http://<DOMAIN>/.well-known/acme-challenge/` にアクセスすると 404 になる**
-
-  * **正常です。** Certbot は発行・更新時のみ一時ファイルを配置してすぐ削除するため、普段は空です。疎通確認したい場合は一時ファイルを置いてテストします。
-
-  ```bash
-  set -a && source ./.env && set +a
-  docker compose exec open-audit sh -c 'echo "ok" > /var/www/certbot/.well-known/acme-challenge/test-check'
-  curl -i "http://${DOMAIN}/.well-known/acme-challenge/test-check"
-  docker compose exec open-audit rm -f /var/www/certbot/.well-known/acme-challenge/test-check
-  ```
-
-* **`apache2ctl configtest` で `AH00557` / `AH00558` の警告が出る**
-
-  * `Syntax OK` が出ており、かつ `docker compose exec open-audit cat /etc/apache2/conf-enabled/servername.conf` で `ServerName <DOMAIN>` が設定されていれば、`network_mode: "host"` 環境特有の無害なメッセージであり運用上問題ありません。
-
+  * **正常です。** Certbot は発行・更新時のみ一時ファイルを配置してすぐ削除するため、普段は空です。
 * **公式の標準 `audit_linux.sh` との差分を確認したい**
-
-  * コンテナ内の Git 履歴からいつでも差分を確認できます。
-
   ```bash
   docker compose exec open-audit git -C /usr/local/open-audit diff -- other/audit_linux.sh
   ```
