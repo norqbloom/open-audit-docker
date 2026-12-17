@@ -1,6 +1,6 @@
 # Open-AudIT Docker Environment (with CMDB Web UI)
 
-Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + HTMX）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
+Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + Bootstrap 5.3 + DataTables）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
 
 `.env` によるドメイン・アクセス制御の一元管理、Let's Encrypt によるマルチドメイン HTTPS 化、日次バックアップ、および Rocky Linux 対応済みの監査スクリプト（GUI ダウンロード連携）を備えています。
 
@@ -13,6 +13,10 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
 * **独自 CMDB Web UI（`open-audit-cmdb`）の同梱:**
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS`（および任意の `CMDB_ENABLE_BASIC_AUTH`）で個別にアクセス制御できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
+  * 画面構成は Open-AudIT 標準 GUI に合わせています（Bootstrap 5.3 / DataTables / Lucide アイコン、CDN 不使用で同梱）。
+    * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
+    * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
+    * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
   * 将来的なデータ追加・編集向けに Open-AudIT JSON API クライアント（`app/oa_api.py`）の土台を備えています。
 * **Rocky Linux 対応済み GUI テンプレート:** `scripts/audit_linux.sh` をコンテナ内の原本へ読み取り専用（`:ro`）でマウントしており、Web UI からダウンロードするだけで「Rocky Linux 対応済み＋環境ごとの送信先 URL 自動挿入済み」のスクリプトを取得できます。
 * **グループ URL リダイレクト:** `/open-audit/index.php/devices?sub_resource=group&sub_resource_id=<ID>` へのアクセスを `/index.php/groups/<ID>/execute` へ 301 リダイレクトします。
@@ -38,10 +42,13 @@ open-audit-docker/
 │   ├── Dockerfile                  # FastAPI + uvicorn イメージ定義
 │   ├── requirements.txt            # Python 依存パッケージ
 │   └── app/
-│       ├── main.py                 # ルーティング（一覧画面・HTMX部分更新）
-│       ├── db.py                   # MariaDB Read-Only 接続・複合検索クエリ
+│       ├── main.py                 # ルーティング（一覧・詳細・DataTables API・CSV 出力）
+│       ├── db.py                   # MariaDB Read-Only 接続・検索/詳細取得クエリ
+│       ├── sections.py             # デバイス詳細のセクション定義（標準 GUI と同じ構成・列）
+│       ├── views.py                # 詳細画面の表示データ組み立て
 │       ├── oa_api.py               # Open-AudIT JSON API クライアント（将来の編集機能用）
-│       └── templates/              # Jinja2 + HTMX テンプレート
+│       ├── templates/              # Jinja2 テンプレート（base / devices_list / device_read）
+│       └── static/                 # CSS・JS・同梱ライブラリ（vendor/README.md にライセンス一覧）
 └── scripts/
     └── audit_linux.sh              # Rocky Linux 対応済み監査スクリプト原本（GUI連携用）
 ```
@@ -51,7 +58,7 @@ open-audit-docker/
 | サービス名 | コンテナ名 | 役割 |
 |---|---|---|
 | `open-audit` | `open-audit-web` | Open-AudIT 6.0.4 本体（Apache / PHP）＋ CMDB リバースプロキシ |
-| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / HTMX、`127.0.0.1:8000`） |
+| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / Bootstrap 5.3 / DataTables、`127.0.0.1:8000`） |
 | `db` | `open-audit-db` | MariaDB 11.4（`127.0.0.1:3306`） |
 | `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 |
 | `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ |
@@ -194,6 +201,18 @@ docker compose exec open-audit apache2ctl configtest
 
 # CMDB Web UI 側を変更した場合
 docker compose up -d --build --force-recreate open-audit-cmdb
+```
+
+### CMDB Web UI を Apache を通さずに確認する場合（開発用）
+
+`OA_PUBLIC_DIR` に Open-AudIT の `public` ディレクトリを指定すると、`/oa/icons/` と `/oa/device_images/` を uvicorn から配信するため、Apache なしでもアイコン付きで表示できます。
+
+```bash
+cd open-audit-cmdb
+pip install -r requirements.txt
+DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=cmdb_read DB_PASS=<パスワード> DB_NAME=openaudit \
+OA_BASE_URL=https://<DOMAIN> OA_PUBLIC_DIR=/path/to/open-audit/public \
+uvicorn app.main:app --reload --port 8000
 ```
 
 ### 全ファイルの静的チェック（コミット前確認）

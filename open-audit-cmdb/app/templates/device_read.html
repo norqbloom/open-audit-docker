@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ device.name }}{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="/devices">Devices</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ device.name }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="card oa-main-card">
+  <div class="card-header d-flex flex-wrap align-items-center gap-2">
+    <h6 class="mb-0 me-auto">{{ icon('server', 'me-2') }}Devices :: {{ device.name }}</h6>
+    {% if oa_base_url %}
+    <a class="btn btn-light oa-toolbar-btn" href="{{ oa_base_url }}/index.php/devices/{{ device.id }}" target="_blank" rel="noopener">{{ icon('external-link', 'text-primary me-1') }}Open in Open-AudIT</a>
+    {% endif %}
+    <a class="btn btn-light oa-toolbar-btn" href="/devices">{{ icon('list', 'text-primary me-1') }}List</a>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-xl-2 col-lg-3">
+        <div class="accordion oa-device-menu" id="device-menu">
+          {% for group_key, group_title, items in menu %}
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button{% if not loop.first %} collapsed{% endif %}" type="button"
+                      data-bs-toggle="collapse" data-bs-target="#menu-{{ group_key }}"
+                      aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="menu-{{ group_key }}">
+                {{ group_title }}
+              </button>
+            </h2>
+            <div id="menu-{{ group_key }}" class="accordion-collapse collapse{% if loop.first %} show{% endif %}"
+                 data-bs-parent="#device-menu" data-group="{{ group_key }}">
+              <div class="accordion-body">
+                <ul class="list-group">
+                  {% for item in items %}
+                  <li class="list-group-item">
+                    <a href="#{{ item.key }}" class="section-toggle d-flex align-items-center" data-section="{{ item.key }}">
+                      {% if item.key == 'summary' %}
+                      <img class="oa-menu-icon" src="{{ oa_asset }}/device_images/{{ device_icon }}.svg" alt="" onerror="this.style.visibility='hidden'">
+                      {% else %}
+                      <img class="oa-menu-icon" src="{{ oa_asset }}/icons/{{ item.icon }}.svg" alt="" onerror="this.style.visibility='hidden'">
+                      {% endif %}
+                      <span class="flex-grow-1">{{ item.title }}</span>
+                      {% if item.count %}<span class="badge oa-count">{{ item.count }}</span>{% endif %}
+                    </a>
+                  </li>
+                  {% endfor %}
+                </ul>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-xl-10 col-lg-9" id="device-panels">
+        {% for p in panels %}
+        <div class="card oa-panel mb-3{% if p.key != 'summary' %} d-none{% endif %}" id="panel-{{ p.key }}" data-section="{{ p.key }}">
+          <div class="card-header d-flex align-items-center">
+            {% if p.key == 'summary' %}
+            <img class="oa-menu-icon" src="{{ oa_asset }}/device_images/{{ device_icon }}.svg" alt="" onerror="this.style.visibility='hidden'">
+            {% else %}
+            <img class="oa-menu-icon" src="{{ oa_asset }}/icons/{{ p.icon }}.svg" alt="" onerror="this.style.visibility='hidden'">
+            {% endif %}
+            <span class="me-auto">{{ p.title }}{% if p.count is not none %} <span class="badge oa-count ms-1">{{ p.count }}</span>{% endif %}</span>
+            <button type="button" class="btn btn-light oa-toolbar-btn panel-close" data-section="{{ p.key }}">{{ icon('circle-x', 'me-1') }}Close</button>
+          </div>
+          <div class="card-body">
+            {% if p.kind == 'form' %}
+              {% if p.form and p.form|map('length')|sum > 0 %}
+              <div class="row">
+                {% for column in p.form %}
+                <div class="col-lg-4">
+                  {% for f in column %}
+                  <div class="oa-field">
+                    <label class="form-label">{{ f.label }}</label>
+                    <div class="input-group">
+                      <input type="text" class="form-control" value="{{ f.value }}" readonly aria-label="{{ f.label }}">
+                      {% if f.link %}<a class="btn btn-outline-secondary" href="{{ f.link }}" title="Devices with the same {{ f.label }}" aria-label="Devices with the same {{ f.label }}">{{ icon('link') }}</a>{% endif %}
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <p class="text-secondary mb-0">No data.</p>
+              {% endif %}
+            {% else %}
+              {% if p.rows %}
+              <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle w-100 component-table">
+                  <thead><tr>{% for h in p.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+                  <tbody>
+                    {% for row in p.rows %}
+                    <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <p class="text-secondary mb-0">No data.</p>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/device_read.js" defer></script>{% endblock %}

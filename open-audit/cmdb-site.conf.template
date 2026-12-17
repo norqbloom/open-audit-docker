@@ -29,8 +29,22 @@
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
 
+    # Open-AudIT's own device/section icons, served from this container (read-only) so the
+    # CMDB UI shows the same images as Open-AudIT without copying them.
+    Alias /oa/icons/ /usr/local/open-audit/public/icons/
+    Alias /oa/device_images/ /usr/local/open-audit/public/device_images/
+    <Directory "/usr/local/open-audit/public/icons">
+        Options None
+        AllowOverride None
+    </Directory>
+    <Directory "/usr/local/open-audit/public/device_images">
+        Options None
+        AllowOverride None
+    </Directory>
+
     ProxyPreserveHost On
     RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass /oa/ !
     ProxyPass / http://127.0.0.1:${CMDB_PORT}/
     ProxyPassReverse / http://127.0.0.1:${CMDB_PORT}/
 

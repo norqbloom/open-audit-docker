@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Devices{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active" aria-current="page">Devices</li>{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <aside class="col-xl-2 col-lg-3">
+    <div class="card oa-side-card mb-4">
+      <div class="card-header">Operating Systems</div>
+      <ul class="list-group list-group-flush">
+        {% for f in facets.os_families %}
+        <li class="list-group-item d-flex align-items-center">
+          <img class="oa-list-icon" src="{{ oa_asset }}/device_images/{{ f.icon or 'unknown' }}.svg" alt="" onerror="this.style.visibility='hidden'">
+          <a href="/devices?os_family={{ f.value|urlencode }}" class="flex-grow-1">{{ f.value }}</a>
+          <span class="badge oa-count">{{ f.n }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-secondary">-</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card oa-side-card mb-4">
+      <div class="card-header">Types</div>
+      <ul class="list-group list-group-flush">
+        {% for f in facets.types %}
+        <li class="list-group-item d-flex align-items-center">
+          <img class="oa-list-icon" src="{{ oa_asset }}/device_images/{{ f.value|type_icon }}.svg" alt="" onerror="this.style.visibility='hidden'">
+          <a href="/devices?type={{ f.value|urlencode }}" class="flex-grow-1">{{ f.value }}</a>
+          <span class="badge oa-count">{{ f.n }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-secondary">-</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card oa-side-card mb-4">
+      <div class="card-header">Organisations</div>
+      <ul class="list-group list-group-flush">
+        {% for o in facets.orgs %}
+        <li class="list-group-item d-flex align-items-center">
+          <a href="/devices?org_id={{ o.id }}" class="flex-grow-1">{{ o.name }}</a>
+          <span class="badge oa-count">{{ o.n }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if custom_fields %}
+    <div class="card oa-side-card mb-4">
+      <div class="card-header">Fields</div>
+      <div class="card-body">
+        <form id="field-filter-form" method="get" action="/devices">
+          {% for key, value in filters.items() if not key.startswith('cf_') %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+          {% endfor %}
+          {% for cf in custom_fields %}
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="filter_{{ cf.key }}">{{ cf.name }}</label>
+            {% if cf.type == "list" %}
+            <select class="form-select form-select-sm" id="filter_{{ cf.key }}" name="{{ cf.key }}" onchange="this.form.submit()">
+              <option value="">All</option>
+              {% for opt in cf.options %}
+              <option value="{{ opt }}"{% if filters.get(cf.key) == opt %} selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+            {% else %}
+            <input class="form-control form-control-sm" id="filter_{{ cf.key }}" name="{{ cf.key }}"
+                   type="text" value="{{ filters.get(cf.key, '') }}" placeholder="Contains">
+            {% endif %}
+          </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary w-100 mt-1">{{ icon('filter', 'me-1') }}Filter</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+
+  <section class="col-xl-10 col-lg-9">
+    <div class="card oa-main-card">
+      <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h6 class="mb-0 me-auto">{{ icon('server', 'me-2') }}Devices</h6>
+        <div class="btn-group">
+          <button class="btn btn-light oa-toolbar-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                  data-bs-auto-close="outside" aria-expanded="false">{{ icon('list', 'text-primary me-1') }}Columns</button>
+          <div class="dropdown-menu dropdown-menu-end oa-columns-menu p-2" id="columns-menu">
+            {% for c in columns if c.key != 'icon' %}
+            <div class="form-check">
+              <input class="form-check-input column-toggle" type="checkbox" value="{{ c.key }}" id="col_{{ c.key }}">
+              <label class="form-check-label" for="col_{{ c.key }}">{{ c.label }}</label>
+            </div>
+            {% endfor %}
+            <hr class="my-2">
+            <button type="button" class="btn btn-sm btn-link p-0" id="columns-reset">Reset to default</button>
+          </div>
+        </div>
+        <a class="btn btn-light oa-toolbar-btn" id="export-csv" href="/devices/export.csv">{{ icon('download', 'text-primary me-1') }}Export CSV</a>
+        <a class="btn btn-light oa-toolbar-btn" href="/devices">{{ icon('rotate-ccw', 'text-primary me-1') }}Reset</a>
+      </div>
+      <div class="card-body">
+        {% if active_filters %}
+        <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+          <span class="small text-secondary">Filtered by:</span>
+          {% for f in active_filters %}
+          <span class="badge rounded-pill text-bg-light border oa-filter-chip">
+            {{ f.label }}: <strong>{{ f.value }}</strong>
+            <a href="#" class="remove-filter ms-1" data-key="{{ f.key }}" aria-label="Remove filter">{{ icon('x') }}</a>
+          </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="table-responsive">
+          <table id="devices-table" class="table table-striped table-hover align-middle w-100">
+            <thead>
+              <tr>
+                <th class="text-center">View</th>
+                {% for c in columns %}<th>{{ c.label }}</th>{% endfor %}
+              </tr>
+              <tr class="oa-column-search">
+                <th></th>
+                {% for c in columns %}
+                <th>{% if c.search_sql %}<input type="search" class="form-control form-control-sm" data-column="{{ c.key }}" placeholder="Search {{ c.label }}" aria-label="Search {{ c.label }}">{% endif %}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script id="devices-config" type="application/json">{{ {
+  "columns": columns_json,
+  "filters": filters,
+  "q": q,
+  "assetBase": oa_asset,
+}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/devices_list.js" defer></script>{% endblock %}

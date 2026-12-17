@@ -1,0 +1,122 @@
+/* Open-AudIT CMDB - look and feel aligned with the Open-AudIT 6 web UI (Bootstrap 5). */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../vendor/inter/inter-latin-400-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(../vendor/inter/inter-latin-600-normal.woff2) format("woff2");
+}
+
+:root {
+  --oa-navy: #1f284f;
+  --oa-text: #181c32;
+  --oa-link: #16325c;
+  --oa-bg: #f9fafb;
+  --oa-info: #3bafda;
+  --oa-border: #e5e7eb;
+}
+
+body {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+  color: var(--oa-text);
+  background-color: var(--oa-bg);
+}
+
+/* Navbar */
+.oa-navbar { background-color: var(--oa-navy) !important; }
+.oa-navbar .navbar-brand { font-size: 1rem; display: flex; align-items: center; }
+.oa-navbar .nav-link { color: #fff; }
+.oa-navbar .nav-link.active { font-weight: 600; }
+.oa-brand-logo {
+  width: 25px; height: 25px; margin-right: 8px; padding: 2px;
+  background: #fff; border-radius: 50%;
+}
+
+/* Breadcrumb bar */
+.oa-subnav {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+  padding: .5rem 0;
+}
+.oa-subnav .breadcrumb { font-size: .9rem; }
+.oa-subnav .breadcrumb a { color: #6c757d; text-decoration: none; }
+.oa-quicksearch input { width: 15rem; }
+.btn-oa-info { background: var(--oa-info); border-color: var(--oa-info); color: #fff; }
+.btn-oa-info:hover { background: #2a9fca; border-color: #2a9fca; color: #fff; }
+
+/* Cards */
+.card { border-color: var(--oa-border); }
+.card-header { background: #fff; border-bottom-color: #fff; padding: .85rem 1rem; }
+.oa-main-card > .card-header h6 { font-size: 1.15rem; font-weight: 400; display: flex; align-items: center; }
+.oa-side-card .card-header { font-size: .95rem; }
+.oa-side-card .list-group-item { border-left: 0; border-right: 0; padding: .55rem 1rem; }
+.oa-side-card .list-group-item a { color: #0d6efd; text-decoration: none; }
+.oa-side-card .list-group-item a:hover { text-decoration: underline; }
+
+/* Toolbar buttons (Columns / Export CSV / ...) */
+.oa-toolbar-btn {
+  border: 1px solid #dee2e6;
+  background: #f8f9fa;
+  font-size: .95rem;
+  display: inline-flex;
+  align-items: center;
+}
+.oa-columns-menu { min-width: 14rem; max-height: 60vh; overflow-y: auto; }
+
+/* Icons */
+.oa-svg-icon { width: 1em; height: 1em; vertical-align: -.125em; flex-shrink: 0; }
+.oa-list-icon { width: 24px; height: 24px; margin-right: .6rem; object-fit: contain; }
+.oa-table-icon { width: 32px; height: 32px; object-fit: contain; }
+.oa-menu-icon { width: 20px; height: 20px; margin-right: .6rem; object-fit: contain; }
+.badge.oa-count {
+  background: #fff; color: var(--oa-text); border: 1px solid #ced4da;
+  font-weight: 400; min-width: 1.6rem;
+}
+
+/* Device list table */
+#devices-table tbody a { text-decoration: none; }
+#devices-table thead th { font-weight: 600; white-space: nowrap; vertical-align: bottom; }
+.oa-column-search th { padding-top: .25rem; padding-bottom: .5rem; }
+.oa-column-search input { min-width: 5rem; font-weight: 400; }
+.btn-oa-view { background: var(--oa-info); color: #fff; padding: .25rem .55rem; }
+.btn-oa-view:hover { background: #2a9fca; color: #fff; }
+.oa-filter-chip { font-weight: 400; font-size: .85rem; color: var(--oa-text); }
+.oa-filter-chip a { color: #6c757d; }
+div.dt-container .dt-paging .dt-paging-button.current,
+div.dt-container .page-item.active .page-link {
+  background-color: #8cc152; border-color: #8cc152; color: #fff;
+}
+
+/* Device detail: left accordion menu */
+.oa-device-menu .accordion-button { font-size: 1rem; }
+.oa-device-menu .accordion-button:not(.collapsed) { background: #dbeafe; color: #0d6efd; }
+.oa-device-menu .accordion-body { padding: 1rem; }
+.oa-device-menu .list-group-item { padding: .5rem .75rem; }
+.oa-device-menu .list-group-item a { color: #0d6efd; text-decoration: none; }
+.oa-device-menu .list-group-item a:hover { text-decoration: underline; }
+
+/* Device detail: panels and read-only fields */
+.oa-panel > .card-header { font-size: 1rem; }
+.oa-field { padding: .5rem 1.5rem; }
+.oa-field .form-label { margin-bottom: .35rem; }
+.oa-field .form-control[readonly] { background-color: #f8f9fa; }
+.component-table td { white-space: pre-line; }
+
+.oa-footer { background: #fff; border-top: 1px solid var(--oa-border); }
+
+/* Keep component tables left aligned like Open-AudIT (DataTables right-aligns numbers/dates). */
+table.component-table th.dt-type-numeric,
+table.component-table th.dt-type-date,
+table.component-table td.dt-type-numeric,
+table.component-table td.dt-type-date { text-align: left; }
+table.component-table th.dt-type-numeric div.dt-column-header,
+table.component-table th.dt-type-date div.dt-column-header { flex-direction: row; }

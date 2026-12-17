@@ -1,6 +1,17 @@
+"""Read-only access to the Open-AudIT MariaDB database."""
+
+from __future__ import annotations
+
 import os
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Callable
+
 import pymysql
 from pymysql.cursors import DictCursor
+
+from app import sections as sec
 
 
 def get_connection():
@@ -12,160 +23,354 @@ def get_connection():
         database=os.getenv("DB_NAME", "openaudit"),
         charset="utf8mb4",
         cursorclass=DictCursor,
-        read_timeout=10,
+        read_timeout=30,
     )
 
 
-def get_filter_options():
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id, name FROM orgs ORDER BY name")
-            orgs = cur.fetchall()
+# ---------------------------------------------------------------------------
+# Small TTL cache for metadata that rarely changes (tables, custom fields)
+# ---------------------------------------------------------------------------
 
-            cur.execute(
-                "SELECT DISTINCT os_family FROM devices "
-                "WHERE os_family IS NOT NULL AND os_family != '' "
-                "ORDER BY os_family"
-            )
-            os_families = [row["os_family"] for row in cur.fetchall()]
+_cache: dict[str, tuple[float, Any]] = {}
+_cache_lock = threading.Lock()
+_CACHE_TTL = 60.0
 
+
+def _cached(key: str, loader: Callable[[], Any]) -> Any:
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < _CACHE_TTL:
+            return hit[1]
+    value = loader()
+    with _cache_lock:
+        _cache[key] = (now, value)
+    return value
+
+
+def existing_tables() -> frozenset[str]:
+    def load():
+        with get_connection() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT id, name, type, `values` "
-                "FROM fields "
-                "WHERE name NOT LIKE 'nmis\\_%' "
-                "ORDER BY id"
+                "SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()"
             )
-            custom_fields = []
+            return frozenset(row["t"] for row in cur.fetchall())
+
+    return _cached("tables", load)
+
+
+def custom_fields() -> list[dict]:
+    """Custom fields (``fields`` table) except the FirstWave/NMIS ones."""
+
+    def load():
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute("SELECT id, name, type, `values` FROM fields ORDER BY id")
+            result = []
             for row in cur.fetchall():
-                options = [
-                    v.strip()
-                    for v in (row["values"] or "").split(",")
-                    if v.strip()
-                ]
-                custom_fields.append(
-                    {
-                        "id": row["id"],
-                        "name": row["name"],
-                        "type": row["type"],
-                        "options": options,
-                    }
-                )
+                if row["name"] in sec.FIRSTWAVE_FIELDS:
+                    continue
+                result.append({
+                    "id": int(row["id"]),
+                    "key": f"cf_{int(row['id'])}",
+                    "name": row["name"],
+                    "type": row["type"],
+                    "options": [v.strip() for v in (row["values"] or "").split(",") if v.strip()],
+                })
+            return result
 
-    return {
-        "orgs": orgs,
-        "os_families": os_families,
-        "custom_fields": custom_fields,
-    }
+    return _cached("custom_fields", load)
 
 
-def search_devices(
-    q: str = "",
-    org_id: str = "",
-    os_family: str = "",
-    custom_filters: dict[int, str] | None = None,
-    custom_fields_meta: list[dict] | None = None,
-):
-    custom_filters = custom_filters or {}
-    meta_by_id = {f["id"]: f for f in (custom_fields_meta or [])}
+# ---------------------------------------------------------------------------
+# Device list
+# ---------------------------------------------------------------------------
 
-    where_clauses = ["1=1"]
+_IP_SEARCH = "COALESCE(INET_NTOA(INET_ATON(d.ip)), d.ip)"
+
+
+@dataclass(frozen=True)
+class ListColumn:
+    key: str
+    label: str
+    sql: str  # SELECT / ORDER BY expression
+    search_sql: str | None = None  # expression used for LIKE search (None = not searchable)
+    visible: bool = True
+    fmt: Callable[[Any], str] = sec.text
+    orderable: bool = True
+
+
+# Default visible columns follow Open-AudIT's devices_default_display_columns
+# (id, icon, type, name, ip, dns_fqdn, identification, description, manufacturer, os_family,
+# status). Organisation, location and the custom fields are added because they are what the
+# CMDB is mostly used to filter by.
+BASE_COLUMNS: tuple[ListColumn, ...] = (
+    ListColumn("id", "ID", "d.id", None),
+    ListColumn("icon", "Icon", "d.icon", None, orderable=False),
+    ListColumn("type", "Type", "d.type", "d.type"),
+    ListColumn("name", "Name", "d.name", "d.name"),
+    ListColumn("ip", "IP", "d.ip", _IP_SEARCH, fmt=sec.ip),
+    ListColumn("dns_fqdn", "DNS FQDN", "d.dns_fqdn", "d.dns_fqdn"),
+    ListColumn("identification", "Identification", "d.identification", "d.identification",
+               visible=False),
+    ListColumn("description", "Description", "d.description", "d.description"),
+    ListColumn("manufacturer", "Manufacturer", "d.manufacturer", "d.manufacturer"),
+    ListColumn("model", "Model", "d.model", "d.model", visible=False),
+    ListColumn("serial", "Serial", "d.serial", "d.serial", visible=False),
+    ListColumn("os_family", "OS Family", "d.os_family", "d.os_family"),
+    ListColumn("os_name", "OS Name", "d.os_name", "d.os_name", visible=False),
+    ListColumn("status", "Status", "d.status", "d.status"),
+    ListColumn("environment", "Environment", "d.environment", "d.environment", visible=False),
+    ListColumn("org_name", "Organisation", "o.name", "o.name"),
+    ListColumn("location_name", "Location", "l.name", "l.name", visible=False),
+    ListColumn("last_seen", "Last Seen", "d.last_seen", "d.last_seen", visible=False),
+)
+
+# Exact-match filters accepted from the query string (links, facets).
+EXACT_FILTERS = {
+    "type": "d.type",
+    "os_family": "d.os_family",
+    "os_group": "d.os_group",
+    "manufacturer": "d.manufacturer",
+    "model": "d.model",
+    "status": "d.status",
+    "environment": "d.environment",
+    "org_id": "d.org_id",
+    "location_id": "d.location_id",
+}
+
+_FROM = (
+    "FROM devices d "
+    "LEFT JOIN orgs o ON o.id = d.org_id "
+    "LEFT JOIN locations l ON l.id = d.location_id"
+)
+
+
+def _field_value_sql(field_id: int) -> str:
+    # Latest stored value of a custom field for the current device row.
+    return (
+        "(SELECT fv.value FROM field fv "
+        f"WHERE fv.device_id = d.id AND fv.field_id = {int(field_id)} "
+        "ORDER BY fv.id DESC LIMIT 1)"
+    )
+
+
+def list_columns() -> list[ListColumn]:
+    cols = list(BASE_COLUMNS)
+    for f in custom_fields():
+        expr = _field_value_sql(f["id"])
+        cols.append(ListColumn(f["key"], f["name"], expr, expr))
+    return cols
+
+
+@dataclass
+class DeviceQuery:
+    """Everything that narrows down the device list."""
+
+    q: str = ""
+    exact: dict[str, str] | None = None
+    custom: dict[int, str] | None = None
+    column_search: dict[str, str] | None = None
+    order: list[tuple[str, str]] | None = None
+    start: int = 0
+    length: int = 25  # -1 = all
+
+
+def _where(query: DeviceQuery, columns: list[ListColumn]) -> tuple[str, list]:
+    clauses: list[str] = []
     params: list = []
 
-    if q:
-        like_q = f"%{q}%"
-        where_clauses.append(
-            "("
-            "d.name LIKE %s OR d.ip LIKE %s OR d.os_name LIKE %s "
-            "OR EXISTS ("
-            "  SELECT 1 FROM field fv "
-            "  INNER JOIN ("
-            "    SELECT device_id, field_id, MAX(id) AS max_id "
-            "    FROM field GROUP BY device_id, field_id"
-            "  ) fl ON fv.id = fl.max_id "
-            "  WHERE fv.device_id = d.id AND fv.value LIKE %s"
-            ")"
-            ")"
-        )
-        params.extend([like_q, like_q, like_q, like_q])
+    for key, value in (query.exact or {}).items():
+        expr = EXACT_FILTERS.get(key)
+        if expr and value != "":
+            clauses.append(f"{expr} = %s")
+            params.append(value)
 
-    if org_id:
-        where_clauses.append("d.org_id = %s")
-        params.append(int(org_id))
-
-    if os_family:
-        where_clauses.append("d.os_family = %s")
-        params.append(os_family)
-
-    for fid, val in custom_filters.items():
-        if not val:
+    fields_by_id = {f["id"]: f for f in custom_fields()}
+    for field_id, value in (query.custom or {}).items():
+        field = fields_by_id.get(field_id)
+        if not field or value == "":
             continue
-        ftype = meta_by_id.get(fid, {}).get("type", "varchar")
-        if ftype == "list":
-            cond = "fv.value = %s"
-            param_val = val
+        expr = _field_value_sql(field_id)
+        if field["type"] == "list":
+            clauses.append(f"{expr} = %s")
+            params.append(value)
         else:
-            cond = "fv.value LIKE %s"
-            param_val = f"%{val}%"
+            clauses.append(f"{expr} LIKE %s")
+            params.append(f"%{_escape_like(value)}%")
 
-        where_clauses.append(
-            "EXISTS ("
-            "  SELECT 1 FROM field fv "
-            "  INNER JOIN ("
-            "    SELECT device_id, field_id, MAX(id) AS max_id "
-            "    FROM field GROUP BY device_id, field_id"
-            "  ) fl ON fv.id = fl.max_id "
-            f"  WHERE fv.device_id = d.id AND fv.field_id = %s AND {cond}"
-            ")"
+    by_key = {c.key: c for c in columns}
+    for key, value in (query.column_search or {}).items():
+        col = by_key.get(key)
+        if col and col.search_sql and value:
+            clauses.append(f"{col.search_sql} LIKE %s")
+            params.append(f"%{_escape_like(value)}%")
+
+    if query.q:
+        like = f"%{_escape_like(query.q)}%"
+        exprs = [c.search_sql for c in BASE_COLUMNS if c.search_sql]
+        ors = [f"{e} LIKE %s" for e in exprs]
+        ors.append(
+            "EXISTS (SELECT 1 FROM field fq WHERE fq.device_id = d.id AND fq.value LIKE %s)"
         )
-        params.extend([fid, param_val])
+        clauses.append("(" + " OR ".join(ors) + ")")
+        params.extend([like] * (len(exprs) + 1))
 
-    sql = f"""
-        SELECT
-            d.id,
-            d.name,
-            d.ip,
-            d.os_family,
-            d.os_name,
-            d.status,
-            d.last_seen,
-            o.name AS org_name,
-            l.name AS location_name
-        FROM devices d
-        LEFT JOIN orgs o ON d.org_id = o.id
-        LEFT JOIN locations l ON d.location_id = l.id
-        WHERE {' AND '.join(where_clauses)}
-        ORDER BY d.name ASC
-        LIMIT 500
-    """
+    return ("WHERE " + " AND ".join(clauses)) if clauses else "", params
 
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params)
-            devices = cur.fetchall()
 
-            if not devices:
-                return []
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-            device_ids = [d["id"] for d in devices]
-            placeholders = ",".join(["%s"] * len(device_ids))
+
+def search_devices(query: DeviceQuery) -> dict:
+    columns = list_columns()
+    by_key = {c.key: c for c in columns}
+    where, params = _where(query, columns)
+
+    order_parts = []
+    for key, direction in query.order or [("name", "asc")]:
+        col = by_key.get(key)
+        if col and col.orderable:
+            order_parts.append(f"{col.sql} {'DESC' if direction == 'desc' else 'ASC'}")
+    order_parts.append("d.id ASC")
+
+    select = ", ".join(f"{c.sql} AS `{c.key}`" for c in columns)
+    sql = f"SELECT {select} {_FROM} {where} ORDER BY {', '.join(order_parts)}"
+    page_params = list(params)
+    if query.length != -1:
+        sql += " LIMIT %s OFFSET %s"
+        page_params += [max(1, min(query.length, 1000)), max(0, query.start)]
+
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM devices")
+        total = cur.fetchone()["n"]
+        if where:
+            cur.execute(f"SELECT COUNT(*) AS n {_FROM} {where}", params)
+            filtered = cur.fetchone()["n"]
+        else:
+            filtered = total
+        cur.execute(sql, page_params)
+        rows = cur.fetchall()
+
+    data = [{c.key: c.fmt(row[c.key]) for c in columns} for row in rows]
+    return {"total": total, "filtered": filtered, "rows": data, "columns": columns}
+
+
+def facets() -> dict:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT os_family AS value, MIN(icon) AS icon, COUNT(*) AS n FROM devices "
+            "WHERE os_family IS NOT NULL AND os_family != '' GROUP BY os_family ORDER BY os_family"
+        )
+        os_families = cur.fetchall()
+        cur.execute(
+            "SELECT type AS value, COUNT(*) AS n FROM devices "
+            "WHERE type IS NOT NULL AND type != '' GROUP BY type ORDER BY type"
+        )
+        types = cur.fetchall()
+        cur.execute(
+            "SELECT o.id, o.name, COUNT(d.id) AS n FROM orgs o "
+            "LEFT JOIN devices d ON d.org_id = o.id GROUP BY o.id, o.name ORDER BY o.name"
+        )
+        orgs = cur.fetchall()
+    return {"os_families": os_families, "types": types, "orgs": orgs}
+
+
+# ---------------------------------------------------------------------------
+# Device detail
+# ---------------------------------------------------------------------------
+
+_SPECIAL_SQL = {
+    "application": (
+        "SELECT application.*, applications.name AS `applications.name`, "
+        "applications.description AS `applications.description` FROM application "
+        "LEFT JOIN applications ON applications.id = application.application_id "
+        "WHERE application.device_id = %s"
+    ),
+    "cluster": (
+        "SELECT cluster.*, clusters.name AS `clusters.name`, clusters.purpose AS `clusters.purpose` "
+        "FROM cluster LEFT JOIN clusters ON clusters.id = cluster.cluster_id "
+        "WHERE cluster.device_id = %s"
+    ),
+    "discovery_log": (
+        "SELECT discovery_log.*, discoveries.name AS `discoveries.name` FROM discovery_log "
+        "LEFT JOIN discoveries ON discoveries.id = discovery_log.discovery_id "
+        "WHERE discovery_log.device_id = %s ORDER BY discovery_log.timestamp DESC LIMIT %s"
+    ),
+    # Never read the (encrypted) credential payload, only its description.
+    "credential": "SELECT id, name, type, description FROM credential WHERE device_id = %s",
+    "attachment": (
+        "SELECT id, name, filename, edited_by, edited_date FROM attachment WHERE device_id = %s"
+    ),
+    "image": "SELECT id, name, filename, edited_by, edited_date FROM image WHERE device_id = %s",
+}
+
+# History tables can grow large; cap what the detail page loads.
+LOG_ROW_LIMIT = 1000
+
+
+def get_device_detail(device_id: int) -> dict | None:
+    tables = existing_tables()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT d.*, o.name AS org_name, l.name AS location_name, "
+            "l.address AS location_address, l.city AS location_city, "
+            "l.state AS location_state, l.country AS location_country "
+            f"{_FROM} WHERE d.id = %s",
+            (device_id,),
+        )
+        device = cur.fetchone()
+        if not device:
+            return None
+
+        components: dict[str, list[dict]] = {}
+        for section in sec.SECTIONS:
+            table = section.table
+            if not table or table not in tables or table in components:
+                continue
+            if table in _SPECIAL_SQL:
+                sql = _SPECIAL_SQL[table]
+                args: tuple = (device_id, LOG_ROW_LIMIT) if "LIMIT %s" in sql else (device_id,)
+            elif table in sec.CURRENT_TABLES:
+                sql = f"SELECT * FROM `{table}` WHERE device_id = %s AND current = 'y'"
+                args = (device_id,)
+            else:
+                order = ", ".join(section.order) or "id"
+                sql = f"SELECT * FROM `{table}` WHERE device_id = %s ORDER BY {order} LIMIT %s"
+                args = (device_id, LOG_ROW_LIMIT)
+            cur.execute(sql, args)
+            components[table] = cur.fetchall()
+
+        extra = {
+            "location_name": device.get("location_name"),
+            "location_address": device.get("location_address"),
+            "location_city": device.get("location_city"),
+            "location_state": device.get("location_state"),
+            "location_country": device.get("location_country"),
+            "rack_name": "Not in a rack",
+            "rack_position": "",
+            "rack_location": "",
+        }
+        if {"rack_devices", "racks"} <= tables:
             cur.execute(
-                f"""
-                SELECT fv.device_id, fv.field_id, fv.value
-                FROM field fv
-                INNER JOIN (
-                    SELECT device_id, field_id, MAX(id) AS max_id
-                    FROM field
-                    WHERE device_id IN ({placeholders})
-                    GROUP BY device_id, field_id
-                ) fl ON fv.id = fl.max_id
-                """,
-                device_ids,
+                "SELECT racks.name AS rack_name, rack_devices.position AS rack_position, "
+                "locations.name AS rack_location FROM rack_devices "
+                "LEFT JOIN racks ON racks.id = rack_devices.rack_id "
+                "LEFT JOIN locations ON locations.id = racks.location_id "
+                "WHERE rack_devices.device_id = %s LIMIT 1",
+                (device_id,),
             )
-            field_map: dict[int, dict[int, str]] = {}
-            for row in cur.fetchall():
-                field_map.setdefault(row["device_id"], {})[row["field_id"]] = row["value"]
+            rack = cur.fetchone()
+            if rack:
+                extra.update(rack)
 
-    for d in devices:
-        d["custom"] = field_map.get(d["id"], {})
+        cur.execute(
+            "SELECT fv.field_id, fv.value FROM field fv "
+            "INNER JOIN (SELECT field_id, MAX(id) AS max_id FROM field "
+            "            WHERE device_id = %s GROUP BY field_id) latest ON latest.max_id = fv.id",
+            (device_id,),
+        )
+        values = {int(r["field_id"]): r["value"] for r in cur.fetchall()}
 
-    return devices
+    fields = [dict(f, value=sec.text(values.get(f["id"]))) for f in custom_fields()]
+    return {"device": device, "components": components, "extra": extra, "fields": fields}
