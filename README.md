@@ -330,6 +330,9 @@ docker compose exec open-audit tail -n 50 /usr/local/open-audit/writable/logs/lo
   1. 対象サーバーで `sudo bash ./audit_linux.sh debugging=4` を実行し、レスポンスを確認します。
   2. `403 Forbidden` の場合：`.env` の `AUDIT_ALLOWED_IPS` に送信元 IP（または `all`）が含まれているか確認し、コンテナを再作成します。
   3. 送信処理自体がスキップされる場合：対象サーバーに `which` と `curl`（または `wget`）がインストールされているか確認します。
+* **初回起動ログに `ERROR 1227 ... SET USER privilege` が出ていた（旧版の entrypoint で構築した環境）**
+  * 初期スキーマ投入の最後でストアド関数 `cidr_to_mask` の作成に失敗していた状態です（テーブルは投入済み）。現在の `entrypoint.sh` は起動時に関数の有無を確認して自動で作成するため、`docker compose up -d --build --force-recreate open-audit` で再作成すれば補完されます。
+  * 確認: `docker compose exec -T db mariadb -u root -p"${DB_ROOT_PASS}" -N -e "SELECT routine_name FROM information_schema.routines WHERE routine_schema='${DB_NAME}';"` で `cidr_to_mask` が表示されれば OK です。
 * **`http://<DOMAIN>/.well-known/acme-challenge/` にアクセスすると 404 になる**
   * **正常です。** Certbot は発行・更新時のみ一時ファイルを配置してすぐ削除するため、普段は空です。
 * **公式の標準 `audit_linux.sh` との差分を確認したい**

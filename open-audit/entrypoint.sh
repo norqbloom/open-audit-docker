@@ -64,9 +64,23 @@ TABLE_COUNT=$(mariadb --skip-ssl -N -s -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USE
 
 if [ "${TABLE_COUNT}" -eq 0 ]; then
     echo "Importing initial Open-AudIT database schema..."
-    mariadb --skip-ssl -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" "${DB_NAME}" \
-        < /usr/local/open-audit/other/open-audit.sql
+    # open-audit.sql は関数を DEFINER=`openaudit`@`localhost` で作成するが、コンテナからは
+    # openaudit@'%' で接続するため SET USER 権限エラーになる。DEFINER を外して現在のユーザーで作成する。
+    sed -E 's/DEFINER=`[^`]*`@`[^`]*`//g' /usr/local/open-audit/other/open-audit.sql \
+        | mariadb --skip-ssl -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" "${DB_NAME}"
     echo "Database schema imported."
+fi
+
+# 3b. Open-AudIT が使用するストアド関数 cidr_to_mask の存在確認（旧版の初回投入で作成に失敗した環境も補完）
+FUNC_COUNT=$(mariadb --skip-ssl -N -s -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" \
+    -e "SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='${DB_NAME}' AND routine_name='cidr_to_mask';")
+if [ "${FUNC_COUNT}" -eq 0 ]; then
+    echo "Creating missing database function cidr_to_mask..."
+    mariadb --skip-ssl -h 127.0.0.1 -P "${DB_PORT}" -u "${DB_USER}" -p"${DB_PASS}" "${DB_NAME}" <<'SQLEOF'
+CREATE FUNCTION `cidr_to_mask`(cidr INT(2)) RETURNS char(15) CHARSET latin1 COLLATE latin1_swedish_ci
+    DETERMINISTIC
+RETURN INET_NTOA(CONV(CONCAT(REPEAT(1,cidr),REPEAT(0,32-cidr)),2,10));
+SQLEOF
 fi
 
 # 4. アクセス制限設定の生成 (Open-AudIT)
