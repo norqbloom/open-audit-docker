@@ -374,3 +374,36 @@ def get_device_detail(device_id: int) -> dict | None:
 
     fields = [dict(f, value=sec.text(values.get(f["id"]))) for f in custom_fields()]
     return {"device": device, "components": components, "extra": extra, "fields": fields}
+
+
+# ---------------------------------------------------------------------------
+# Helpers for edits (writes themselves go through the Open-AudIT API)
+# ---------------------------------------------------------------------------
+
+def get_custom_field(field_id: int) -> dict | None:
+    return next((f for f in custom_fields() if f["id"] == field_id), None)
+
+
+def existing_device_ids(device_ids: list[int]) -> set[int]:
+    if not device_ids:
+        return set()
+    placeholders = ",".join(["%s"] * len(device_ids))
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT id FROM devices WHERE id IN ({placeholders})", device_ids)
+        return {int(r["id"]) for r in cur.fetchall()}
+
+
+def get_field_values(device_ids: list[int], field_id: int) -> dict[int, str]:
+    """Latest value of one custom field for the given devices."""
+    if not device_ids:
+        return {}
+    placeholders = ",".join(["%s"] * len(device_ids))
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT fv.device_id, fv.value FROM field fv "
+            "INNER JOIN (SELECT device_id, MAX(id) AS max_id FROM field "
+            f"            WHERE field_id = %s AND device_id IN ({placeholders}) GROUP BY device_id) latest "
+            "ON latest.max_id = fv.id",
+            [field_id, *device_ids],
+        )
+        return {int(r["device_id"]): sec.text(r["value"]) for r in cur.fetchall()}

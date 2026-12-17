@@ -53,19 +53,24 @@ services:
       context: ./open-audit-cmdb
     container_name: open-audit-cmdb
     restart: unless-stopped
+    # ホストネットワークで 127.0.0.1:${CMDB_PORT} のみ待ち受け（Apache からリバースプロキシ）。
+    # Open-AudIT API（編集機能）にも 127.0.0.1 から接続するため ALLOWED_IPS の影響を受けない。
+    network_mode: "host"
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:${CMDB_PORT:-8000}:8000"
     environment:
       TZ: ${TZ:-Asia/Tokyo}
-      DB_HOST: db
-      DB_PORT: 3306
+      CMDB_BIND: 127.0.0.1
+      CMDB_PORT: ${CMDB_PORT:-8000}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${DB_PORT:-3306}
       DB_NAME: ${DB_NAME:-openaudit}
       DB_USER: ${CMDB_DB_USER:-cmdb_read}
       DB_PASS: ${CMDB_DB_PASS}
       OA_BASE_URL: https://${DOMAIN}
+      OA_API_URL: https://127.0.0.1
+      OA_API_HOST: ${DOMAIN}
       OA_API_USER: ${OA_API_USER:-}
       OA_API_PASS: ${OA_API_PASS:-}
 

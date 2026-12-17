@@ -44,6 +44,9 @@
 
     ProxyPreserveHost On
     RequestHeader set X-Forwarded-Proto "https"
+    # Basic 認証ユーザー名を CMDB に渡す（編集ログ用）。クライアントからの偽装ヘッダーは削除。
+    RequestHeader unset X-Remote-User
+    RequestHeader set X-Remote-User "expr=%{REMOTE_USER}"
     ProxyPass /oa/ !
     ProxyPass / http://127.0.0.1:${CMDB_PORT}/
     ProxyPassReverse / http://127.0.0.1:${CMDB_PORT}/

@@ -115,6 +115,11 @@ ACCESS_CONF="/etc/apache2/conf-available/open-audit-access.conf"
         echo "    AuthUserFile /etc/apache2/auth/.htpasswd"
     fi
 
+    # 127.0.0.1 / ::1（サーバー自身および open-audit-cmdb からの API 呼び出し）は Basic 認証なしで許可
+    echo "  <RequireAny>"
+    echo "    Require ip 127.0.0.1"
+    echo "    Require ip ::1"
+
     echo "    <RequireAll>"
     if [ "${CLEAN_IPS}" = "all" ] || [ -z "${CLEAN_IPS}" ]; then
         echo "        Require all granted"
@@ -132,6 +137,7 @@ ACCESS_CONF="/etc/apache2/conf-available/open-audit-access.conf"
         echo "        Require valid-user"
     fi
     echo "    </RequireAll>"
+    echo "  </RequireAny>"
     echo "</Else>"
 } > "${ACCESS_CONF}"
 

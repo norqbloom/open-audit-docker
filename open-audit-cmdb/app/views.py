@@ -59,7 +59,11 @@ def build_device_page(detail: dict) -> dict:
 
         if section.key == "fields":
             panel["form"] = _chunk(
-                [{"label": f["name"], "value": f["value"], "link": None} for f in detail["fields"]],
+                [
+                    {"label": f["name"], "value": f["value"], "link": None,
+                     "field": {"id": f["id"], "type": f["type"], "options": f["options"]}}
+                    for f in detail["fields"]
+                ],
                 3,
             )
         elif section.kind == "form":

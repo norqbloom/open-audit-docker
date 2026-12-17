@@ -1,17 +1,22 @@
 import csv
 import io
+import logging
 import os
 import re
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from app import db, views
+from app import db, edits, views
+from app.oa_api import OpenAudITError
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -50,7 +55,9 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(svg)
 
 
-templates.env.globals.update(icon=icon, oa_asset=OA_ASSET_BASE, oa_base_url=OA_BASE_URL)
+templates.env.globals.update(
+    icon=icon, oa_asset=OA_ASSET_BASE, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled
+)
 templates.env.filters["type_icon"] = views.type_icon
 
 
@@ -158,6 +165,7 @@ def devices_list(request: Request):
             "active_filters": active,
             "filters": {**exact, **{f"cf_{k}": v for k, v in custom.items()}},
             "q": request.query_params.get("q", ""),
+            "can_edit": edits.edit_enabled() and bool(db.custom_fields()),
         },
     )
 
@@ -204,4 +212,78 @@ def device_read(request: Request, device_id: int):
     if detail is None:
         raise HTTPException(status_code=404, detail="Device not found")
     page = views.build_device_page(detail)
+    page["can_edit"] = edits.edit_enabled()
     return templates.TemplateResponse(request=request, name="device_read.html", context=page)
+
+
+# ---------------------------------------------------------------------------
+# Edits (custom fields) - written through the Open-AudIT API
+# ---------------------------------------------------------------------------
+
+def _actor(request: Request) -> str:
+    """Who made the change, for the CMDB log (Basic auth user from Apache, else client IP)."""
+    user = request.headers.get("x-remote-user", "").strip()
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    ip = forwarded or (request.client.host if request.client else "-")
+    return f"{user}@{ip}" if user and user != "(null)" else ip
+
+
+async def _edit_payload(request: Request) -> dict:
+    """Reject anything that is not a same-origin JSON request from our own pages.
+
+    Browsers cannot send a cross-site request with a custom header and a JSON body without
+    a CORS preflight, which this app never allows, so this blocks CSRF.
+    """
+    if not edits.edit_enabled():
+        raise HTTPException(status_code=403, detail="編集機能は無効です（OA_API_USER / OA_API_PASS が未設定）。")
+    if request.headers.get("x-requested-with") != "cmdb":
+        raise HTTPException(status_code=403, detail="Invalid request.")
+    origin = request.headers.get("origin")
+    if origin:
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+        if origin.split("://", 1)[-1].rstrip("/") != host.split(",")[0].strip():
+            raise HTTPException(status_code=403, detail="Invalid origin.")
+    if not request.headers.get("content-type", "").startswith("application/json"):
+        raise HTTPException(status_code=415, detail="JSON required.")
+    try:
+        payload = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON.") from None
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON.")
+    return payload
+
+
+def _error(status: int, message: str) -> JSONResponse:
+    return JSONResponse({"error": message}, status_code=status)
+
+
+@app.post("/api/devices/{device_id:int}/fields")
+async def update_device_field(request: Request, device_id: int):
+    payload = await _edit_payload(request)
+    try:
+        value = await run_in_threadpool(
+            edits.update_one, device_id, payload.get("field_id"), payload.get("value"), _actor(request)
+        )
+    except edits.EditError as exc:
+        return _error(400, str(exc))
+    except OpenAudITError as exc:
+        return _error(502, str(exc))
+    return {"value": value}
+
+
+@app.post("/api/devices/bulk/fields")
+async def bulk_update_fields(request: Request):
+    payload = await _edit_payload(request)
+    try:
+        result = await run_in_threadpool(
+            edits.update_bulk, payload.get("device_ids") or [], payload.get("field_id"),
+            payload.get("value"), _actor(request),
+        )
+    except edits.EditError as exc:
+        return _error(400, str(exc))
+    return {
+        "updated": len(result.updated),
+        "unchanged": len(result.unchanged),
+        "failed": [{"id": k, "error": v} for k, v in result.failed.items()],
+    }

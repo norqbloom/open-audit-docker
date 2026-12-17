@@ -9,6 +9,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
 * **ドメイン・設定の一元管理:** `.env` を編集するだけで Apache VirtualHost、CodeIgniter 4 の `app.baseURL`、Certbot の対象ドメイン（`DOMAIN` / `CMDB_DOMAIN`）が自動で切り替わります。
 * **管理画面と監査受信の分離制御:**
   * Open-AudIT 管理画面（Web UI / ログイン等）は `ALLOWED_IPS` および任意の Basic 認証（`ENABLE_BASIC_AUTH`）で保護します。
+    * サーバー自身（`127.0.0.1` / `::1`）からのアクセスは常に許可し、Basic 認証も不要です（CMDB からの API 呼び出し用）。
   * 監視対象サーバーからの監査データ送信（`POST /index.php/input/devices` 等）は `AUDIT_ALLOWED_IPS` により独立して許可できます（Basic 認証不要）。
 * **独自 CMDB Web UI（`open-audit-cmdb`）の同梱:**
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS`（および任意の `CMDB_ENABLE_BASIC_AUTH`）で個別にアクセス制御できます。
@@ -17,7 +18,11 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
-  * 将来的なデータ追加・編集向けに Open-AudIT JSON API クライアント（`app/oa_api.py`）の土台を備えています。
+  * **カスタムフィールドの編集:** デバイス詳細の Fields セクションで 1 台ずつ、一覧でチェックした複数台をまとめて（最大 500 台）編集できます。
+    * 書き込みは DB 直接ではなく Open-AudIT の API（`app/oa_api.py`）経由で行うため、Open-AudIT 側の権限チェックが効き、各デバイスの Edit Log に記録されます。
+    * list 型は選択肢の値のみ、date 型は `YYYY-MM-DD` 形式のみ受け付けます。空欄で保存すると値をクリアします。
+    * 誰が変更したか（Basic 認証のユーザー名または接続元 IP）は `open-audit-cmdb` コンテナのログにも記録されます。
+    * `OA_API_USER` / `OA_API_PASS` が未設定の場合は閲覧専用になります。
 * **Rocky Linux 対応済み GUI テンプレート:** `scripts/audit_linux.sh` をコンテナ内の原本へ読み取り専用（`:ro`）でマウントしており、Web UI からダウンロードするだけで「Rocky Linux 対応済み＋環境ごとの送信先 URL 自動挿入済み」のスクリプトを取得できます。
 * **グループ URL リダイレクト:** `/open-audit/index.php/devices?sub_resource=group&sub_resource_id=<ID>` へのアクセスを `/index.php/groups/<ID>/execute` へ 301 リダイレクトします。
 * **日次バックアップ:** `db-backup` コンテナにより、MariaDB のダンプおよび関連ファイルを `./backups/` 配下へ自動保存します。
@@ -46,7 +51,8 @@ open-audit-docker/
 │       ├── db.py                   # MariaDB Read-Only 接続・検索/詳細取得クエリ
 │       ├── sections.py             # デバイス詳細のセクション定義（標準 GUI と同じ構成・列）
 │       ├── views.py                # 詳細画面の表示データ組み立て
-│       ├── oa_api.py               # Open-AudIT JSON API クライアント（将来の編集機能用）
+│       ├── oa_api.py               # Open-AudIT JSON API クライアント（カスタムフィールド更新）
+│       ├── edits.py                # カスタムフィールド編集の入力チェック・一括更新
 │       ├── templates/              # Jinja2 テンプレート（base / devices_list / device_read）
 │       └── static/                 # CSS・JS・同梱ライブラリ（vendor/README.md にライセンス一覧）
 └── scripts/
@@ -58,7 +64,7 @@ open-audit-docker/
 | サービス名 | コンテナ名 | 役割 |
 |---|---|---|
 | `open-audit` | `open-audit-web` | Open-AudIT 6.0.4 本体（Apache / PHP）＋ CMDB リバースプロキシ |
-| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / Bootstrap 5.3 / DataTables、`127.0.0.1:8000`） |
+| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / Bootstrap 5.3 / DataTables、ホストネットワークで `127.0.0.1:8000` のみ待ち受け） |
 | `db` | `open-audit-db` | MariaDB 11.4（`127.0.0.1:3306`） |
 | `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 |
 | `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ |
@@ -94,7 +100,7 @@ vi .env
 | `CMDB_ALLOWED_IPS` | CMDB 画面の許可 IP（スペース区切り） | `"127.0.0.1 ::1 203.0.113.10"` |
 | `CMDB_ENABLE_BASIC_AUTH` | CMDB 画面の Basic 認証有効化（`true` / `false`） | `false` |
 | `CMDB_DB_USER` / `CMDB_DB_PASS` | CMDB が使用する MariaDB Read-Only ユーザー情報 | `cmdb_read` / 任意のパスワード |
-| `OA_API_USER` / `OA_API_PASS` | 将来の API 編集機能用アカウント（閲覧のみなら空で可） | `api_read` / 任意 |
+| `OA_API_USER` / `OA_API_PASS` | CMDB からカスタムフィールドを編集するための Open-AudIT アカウント（`org_admin` ロール）。空なら閲覧専用 | `cmdb_api` / 任意 |
 | `TZ` | タイムゾーン | `Asia/Tokyo` |
 
 ### 2. （任意）Basic 認証ファイルの作成
@@ -154,6 +160,21 @@ docker compose exec open-audit apache2ctl graceful
 ```
 
 完了後、`https://<DOMAIN>/` および `https://<CMDB_DOMAIN>/` にブラウザでアクセスし、正規の SSL 証明書で画面が表示されることを確認します。
+
+### 6. （任意）CMDB 編集用の Open-AudIT アカウントを作成
+
+CMDB からカスタムフィールドを編集する場合は、Open-AudIT に専用アカウントを作成します。
+
+1. Open-AudIT に管理者でログインし、**Admin → Users → Create Users** を開きます。
+2. 名前（例: `cmdb_api`）とパスワードを設定し、**Roles** に `org_admin`、**Orgs** に編集対象の組織（通常は `Default Organisation`）を指定して作成します。
+   * `user` ロールは devices の更新権限がないため、編集時にエラーになります。
+3. `.env` の `OA_API_USER` / `OA_API_PASS` に設定し、CMDB コンテナを再作成します。
+
+```bash
+docker compose up -d --force-recreate open-audit-cmdb
+```
+
+CMDB の画面フッターが「Custom fields are editable ...」になり、Fields セクションに編集ボタン、一覧に「Bulk Edit」ボタンが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
 
 ## 監査スクリプトの運用方法（GUI 連携）
 
@@ -322,6 +343,10 @@ docker compose exec open-audit tail -n 50 /usr/local/open-audit/writable/logs/lo
 
 ### 4. よくある症状と確認ポイント
 
+* **CMDB でカスタムフィールドを保存するとエラーになる**
+  * `Open-AudIT へのログインに失敗しました`：`.env` の `OA_API_USER` / `OA_API_PASS` を確認し、`docker compose up -d --force-recreate open-audit-cmdb` で再作成します。
+  * `no permission` / `HTTP 403`：アカウントのロールが `org_admin` か、対象デバイスの組織が Orgs に含まれているか確認します。
+  * `Open-AudIT に接続できません`：`open-audit` コンテナが起動しているか、`docker compose exec open-audit apache2ctl -S` で `DOMAIN` の VirtualHost が 443 で有効か確認します（CMDB は `https://127.0.0.1` に `Host: DOMAIN` で接続します）。
 * **CMDB 画面で `Internal Server Error`（HTTP 500）が出る**
   1. `docker compose logs --tail=60 open-audit-cmdb` で Traceback を確認します。
   2. `Access denied for user 'cmdb_read'` の場合：導入手順 4 の MariaDB Read-Only ユーザー作成・パスワード再設定を実行し、`docker compose up -d --force-recreate open-audit-cmdb` で再起動します。

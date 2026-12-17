@@ -29,7 +29,24 @@
     name: (value, row) => `<a href="/devices/${encodeURIComponent(row.id)}">${escapeHtml(value)}</a>`,
   };
 
+  // Rows selected for bulk edit (kept across pages and redraws).
+  const selected = new Set();
+
+  const selectColumn = {
+    data: null,
+    name: "select",
+    orderable: false,
+    searchable: false,
+    className: "text-center oa-select-cell",
+    render: (_, type, row) =>
+      type === "display"
+        ? `<input class="form-check-input row-select" type="checkbox" value="${escapeHtml(row.id)}"` +
+          `${selected.has(String(row.id)) ? " checked" : ""} aria-label="Select ${escapeHtml(row.name)}">`
+        : "",
+  };
+
   const columns = [
+    ...(config.canEdit ? [selectColumn] : []),
     {
       data: null,
       name: "view",
@@ -56,7 +73,8 @@
   ];
 
   let lastParams = null;
-  const nameIndex = 1 + config.columns.findIndex((c) => c.key === "name");
+  const firstDataIndex = config.canEdit ? 2 : 1;
+  const nameIndex = firstDataIndex + config.columns.findIndex((c) => c.key === "name");
 
   const table = new DataTable("#devices-table", {
     serverSide: true,
@@ -148,6 +166,111 @@
     query.set("visible", visible.join(","));
     window.location.href = `/devices/export.csv?${query.toString()}`;
   });
+
+  // ---- Bulk edit of custom fields ----
+  if (config.canEdit) {
+    const bulkBtn = document.getElementById("bulk-edit");
+    const selectAll = document.getElementById("select-all");
+    const modalEl = document.getElementById("bulk-modal");
+    const modal = new bootstrap.Modal(modalEl);
+    const fieldSelect = document.getElementById("bulk-field");
+    const valueWrap = document.getElementById("bulk-value-wrap");
+    const applyBtn = document.getElementById("bulk-apply");
+    const errorEl = document.getElementById("bulk-error");
+
+    function refreshSelectionUi() {
+      bulkBtn.disabled = selected.size === 0;
+      bulkBtn.querySelector(".bulk-count").textContent = selected.size ? `\u00a0(${selected.size})` : "";
+      const boxes = [...document.querySelectorAll("#devices-table tbody .row-select")];
+      selectAll.checked = boxes.length > 0 && boxes.every((b) => b.checked);
+      selectAll.indeterminate = !selectAll.checked && boxes.some((b) => b.checked);
+    }
+
+    document.getElementById("devices-table").addEventListener("change", (e) => {
+      if (e.target.classList.contains("row-select")) {
+        e.target.checked ? selected.add(e.target.value) : selected.delete(e.target.value);
+        refreshSelectionUi();
+      }
+    });
+    selectAll.addEventListener("click", (e) => e.stopPropagation());
+    selectAll.addEventListener("change", () => {
+      document.querySelectorAll("#devices-table tbody .row-select").forEach((box) => {
+        box.checked = selectAll.checked;
+        selectAll.checked ? selected.add(box.value) : selected.delete(box.value);
+      });
+      refreshSelectionUi();
+    });
+    document.getElementById("clear-selection").addEventListener("click", () => {
+      selected.clear();
+      document.querySelectorAll("#devices-table tbody .row-select").forEach((b) => (b.checked = false));
+      refreshSelectionUi();
+    });
+    table.on("draw.dt", refreshSelectionUi);
+
+    function renderValueInput() {
+      const field = config.customFields.find((f) => String(f.id) === fieldSelect.value);
+      valueWrap.replaceChildren();
+      let input;
+      if (field && field.type === "list") {
+        input = document.createElement("select");
+        input.className = "form-select";
+        [["", "(none / clear)"], ...field.options.map((o) => [o, o])].forEach(([v, label]) => {
+          const opt = document.createElement("option");
+          opt.value = v;
+          opt.textContent = label;
+          input.appendChild(opt);
+        });
+      } else {
+        input = document.createElement("input");
+        input.className = "form-control";
+        input.type = field && field.type === "date" ? "date" : "text";
+        input.maxLength = 1000;
+        input.placeholder = "空欄で値をクリア";
+      }
+      input.id = "bulk-value";
+      valueWrap.appendChild(input);
+    }
+    fieldSelect.addEventListener("change", renderValueInput);
+
+    bulkBtn.addEventListener("click", () => {
+      document.getElementById("bulk-target-count").textContent = selected.size;
+      errorEl.textContent = "";
+      renderValueInput();
+      modal.show();
+    });
+
+    applyBtn.addEventListener("click", async () => {
+      const field = config.customFields.find((f) => String(f.id) === fieldSelect.value);
+      const value = document.getElementById("bulk-value").value;
+      const label = value === "" ? "（空欄）" : value;
+      if (!window.confirm(`${selected.size} 台の「${field.name}」を ${label} に変更します。よろしいですか？`)) return;
+      applyBtn.disabled = true;
+      errorEl.textContent = "";
+      try {
+        const result = await cmdb.postJSON("/api/devices/bulk/fields", {
+          field_id: field.id,
+          value,
+          device_ids: [...selected].map(Number),
+        });
+        let message = `更新 ${result.updated} 台`;
+        if (result.unchanged) message += ` / 変更なし ${result.unchanged} 台`;
+        if (result.failed.length) {
+          message += ` / 失敗 ${result.failed.length} 台`;
+          errorEl.textContent = result.failed.slice(0, 5).map((f) => `ID ${f.id}: ${f.error}`).join("\n");
+          cmdb.toast(message, "warning");
+        } else {
+          modal.hide();
+          cmdb.toast(message);
+          selected.clear();
+        }
+        table.ajax.reload(null, false);
+      } catch (err) {
+        errorEl.textContent = err.message;
+      } finally {
+        applyBtn.disabled = false;
+      }
+    });
+  }
 
   // Remove one active filter chip.
   document.querySelectorAll(".remove-filter").forEach((link) => {

@@ -120,3 +120,7 @@ table.component-table td.dt-type-numeric,
 table.component-table td.dt-type-date { text-align: left; }
 table.component-table th.dt-type-numeric div.dt-column-header,
 table.component-table th.dt-type-date div.dt-column-header { flex-direction: row; }
+
+/* Bulk edit selection column */
+#devices-table .oa-select-cell, #devices-table thead th:first-child { width: 2.5rem; }
+.oa-editable .field-input:disabled { background-color: #f8f9fa; }

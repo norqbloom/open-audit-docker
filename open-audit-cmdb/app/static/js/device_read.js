@@ -63,4 +63,63 @@
     }
   }
   showPanel("summary", false);
+
+  // ---- Custom field editing (Fields panel) ----
+  const deviceId = document.getElementById("device-panels").dataset.deviceId;
+
+  function setEditing(box, editing) {
+    const input = box.querySelector(".field-input");
+    input.disabled = !editing;
+    box.querySelector(".field-edit").classList.toggle("d-none", editing);
+    box.querySelector(".field-save").classList.toggle("d-none", !editing);
+    box.querySelector(".field-cancel").classList.toggle("d-none", !editing);
+    box.querySelector(".field-error").textContent = "";
+    input.classList.remove("is-invalid");
+    if (editing) input.focus();
+  }
+
+  async function save(box) {
+    const input = box.querySelector(".field-input");
+    const saveBtn = box.querySelector(".field-save");
+    if (input.value === box.dataset.original) {
+      setEditing(box, false);
+      return;
+    }
+    saveBtn.disabled = true;
+    try {
+      const result = await cmdb.postJSON(`/api/devices/${encodeURIComponent(deviceId)}/fields`, {
+        field_id: Number(box.dataset.fieldId),
+        value: input.value,
+      });
+      box.dataset.original = result.value;
+      input.value = result.value;
+      setEditing(box, false);
+      cmdb.toast(`${box.querySelector("label").textContent} を更新しました。`);
+    } catch (err) {
+      input.classList.add("is-invalid");
+      box.querySelector(".field-error").textContent = err.message;
+      cmdb.toast(`更新できませんでした: ${err.message}`, "error");
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  document.querySelectorAll(".oa-editable").forEach((box) => {
+    const input = box.querySelector(".field-input");
+    box.querySelector(".field-edit").addEventListener("click", () => setEditing(box, true));
+    box.querySelector(".field-cancel").addEventListener("click", () => {
+      input.value = box.dataset.original;
+      setEditing(box, false);
+    });
+    box.querySelector(".field-save").addEventListener("click", () => save(box));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        save(box);
+      } else if (e.key === "Escape") {
+        input.value = box.dataset.original;
+        setEditing(box, false);
+      }
+    });
+  });
 })();
