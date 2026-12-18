@@ -73,6 +73,82 @@ open-audit-docker/
 | `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 |
 | `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ |
 
+## CMDB Web UI 仕様
+
+CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したときは、この節も合わせて更新します。
+
+### 全体構成
+
+| 項目 | 内容 |
+| --- | --- |
+| 技術 | FastAPI + Jinja2、Bootstrap 5.3 / jQuery / DataTables 2 / Inter フォント / Lucide アイコン（すべて `app/static/vendor/` に同梱、CDN 不使用） |
+| 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
+| 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
+| 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`CMDB_ALLOWED_IPS`・任意の Basic 認証） |
+| API 接続先 | `https://127.0.0.1`（`Host: ${DOMAIN}`、証明書検証なし）。127.0.0.1 / ::1 からのアクセスは Open-AudIT の `ALLOWED_IPS`・Basic 認証の対象外 |
+| アイコン | Open-AudIT コンテナ内の画像を Apache が `/oa/icons/`・`/oa/device_images/` として配信 |
+| 静的ファイル | テンプレートは `static_url()` で `?v=<内容のハッシュ>` 付き URL を出力し、長期キャッシュ（immutable）。ハッシュなしの URL は `no-cache`、HTML は `no-store`。更新後に古い JS が使われることはない |
+
+### 画面
+
+* **デバイス一覧（`/devices`）**
+  * 左：Operating Systems / Types / Organisations（件数付き）とカスタムフィールドの絞り込み（list 型は選択、それ以外は部分一致）。
+  * 右：DataTables のサーバーサイド処理（`/api/devices`）。全体検索、列ごとの検索、ソート、ページング、表示列の選択（Columns）、CSV 出力（`/devices/export.csv`、Excel 向け BOM 付き UTF-8）。
+  * 絞り込みは URL のクエリ（`os_family=`, `type=`, `org_id=`, `cf_<id>=` など）で表し、ブックマーク可能。
+  * 編集が有効なときは先頭にチェックボックス列と「Bulk Edit」ボタンが付く。
+* **デバイス詳細（`/devices/{id}`）**
+  * Open-AudIT 標準のデバイス画面と同じ配置。左の Summary / Hardware / Software / Settings アコーディオンからセクション（約 60）を開閉。URL の `#<section>` で直接開ける。
+  * 定義は `app/sections.py`。部品テーブルは `current = 'y'` の行のみ。ログ系は最新 1000 行まで。認証情報は名前・種類・説明のみ表示（中身は読まない）。
+
+### 編集できる項目
+
+Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目と同じです（`app/sections.py` の `EDITABLE_COLUMNS`、全 63 項目）とカスタムフィールド。
+
+| セクション | 項目（太字は選択式） |
+| --- | --- |
+| Summary | Name、**Organisation**、Manufacturer、OS Group、IP、**Status**、Model、OS Name、**Type**、**Environment**、Serial、Description |
+| Details | Hostname、DNS Hostname、Form Factor、OS Family、Domain、DNS Domain、**Class**、OS Installation Date、FQDN、DNS FQDN、Function |
+| Cellular Details | Service Number / Network / Type / Provider / Plan、Serial IMEI、Serial SIM、Unlock PIN |
+| FirstWave | **NMIS Manage**（Yes/No）、NMIS Name / Notes / Group / Role / Business Service / Customer / Poller、OMK UUID |
+| Location | **Location**、Owner、Switch Device ID、Switch Port、Patch Panel、Patch Panel Port |
+| Purchase | Purchase Invoice / Order Number / Cost Center / Vendor / Amount / Date / Service Contract Number、Asset Number、Asset Tag、Lease Expiry Date、End Of Production / Service / Life、Warranty Duration / Expires / Status、Maintenance Expires |
+| Fields | すべてのカスタムフィールド（FirstWave 用を除く） |
+
+編集できないもの：監査で取得される各セクション（ソフトウェア・ディスク等）、カスタムフィールドの定義、添付ファイル・画像、認証情報、デバイスの追加・削除、ディスカバリー等の実行。これらは Open-AudIT 標準画面で行います。
+
+### 編集の仕様
+
+* **操作**
+  * 詳細画面：鉛筆 → 変更 → ✓（または Enter）で保存、×（または Esc）で取り消し。Name / Organisation / Location を保存するとページを再読み込み。
+  * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→「Bulk Edit」→ 項目と値を選んで Apply（確認ダイアログあり）。一度に最大 500 台。
+  * 一括編集では値が既に同じデバイスは書き込まない（Edit Log を汚さない）。結果は「更新 / 変更なし / 失敗」の台数で表示。
+  * 一括編集で選べない項目（1 台ごとに異なるはずのもの）：Name、IP、Serial、Hostname、DNS Hostname、FQDN、DNS FQDN、Service Number、Serial IMEI、Serial SIM、Unlock PIN、NMIS Name、OMK UUID、Asset Number、Asset Tag、Switch Port、Patch Panel Port。
+* **選択肢**
+  * Status / Type / Environment / Class：Open-AudIT の Attributes（`attributes` テーブル）。
+  * Organisation：`OA_API_USER` の Orgs とその配下の組織のみ。Location：それらの組織と Default Organisation に属するロケーション。Open-AudIT の API は存在しない組織 ID でも受け付けてしまい、範囲外の組織へ移すと API から操作できなくなるため、CMDB 側で制限しています。
+  * 選択肢と項目定義は 60 秒キャッシュ。現在値が選択肢にない場合は「(not in list)」として表示。
+  * FirstWave の Group / Role などは標準画面では NMIS 連携から選ぶが、CMDB では自由入力。
+* **入力チェック（`app/edits.py`）**
+  * 日付：`YYYY-MM-DD`。空欄は Open-AudIT の「日付なし」値 `2000-01-01` として保存（カスタムフィールドは空文字）。
+  * IP：IPv4 / IPv6。整数項目：0 以上の整数（空欄は 0、Switch Device ID は空）。
+  * 文字数：列の長さまで（mediumtext は 10000 文字、カスタムフィールドは 1000 文字）。制御文字は除去、前後の空白は削除。
+  * Name と選択式の標準項目は空にできない。選択式は選択肢以外を拒否。
+* **記録**
+  * Open-AudIT 側：各デバイスの Edit Log に `source=user` として記録（変更者は API 用アカウント）。ユーザー編集は監査より優先されるため、監査で取得される項目を手で変えると以後の監査ではその項目は上書きされない（Open-AudIT の仕様）。
+  * CMDB 側：`cmdb.edits` ロガーに操作者（Apache の Basic 認証ユーザー名、なければ接続元 IP）と値を記録（`docker compose logs open-audit-cmdb | grep cmdb.edits`）。
+* **安全対策**
+  * 編集 API（`POST /api/devices/{id}/fields`、`POST /api/devices/bulk/fields`）は `X-Requested-With: cmdb` ヘッダー、JSON 本文、同一 Origin を必須とし、CSRF を防止。
+  * Open-AudIT のログインセッションは CMDB 内で保持し、期限切れ（401/403）時は 1 回だけ再ログインして再試行。
+
+### 編集 API
+
+| メソッド・パス | 本文 | 応答 |
+| --- | --- | --- |
+| `POST /api/devices/{id}/fields` | `{"field": "<列名 または cf_<id>>", "value": "..."}`（旧形式 `field_id` も可） | `{"value": "<保存後の値>", "reload": true/false}` |
+| `POST /api/devices/bulk/fields` | `{"field": "...", "value": "...", "device_ids": [1, 2]}` | `{"updated": n, "unchanged": n, "failed": [{"id": n, "error": "..."}]}` |
+
+エラー時は `{"error": "<メッセージ>"}`（入力不正 400、編集無効・不正リクエスト 403、JSON 以外 415、Open-AudIT 側エラー 502）。
+
 ## 導入手順（新規環境構築）
 
 ### 前提条件
@@ -211,6 +287,21 @@ sudo bash ./audit_linux.sh
 
 ## 設定変更・メンテナンス手順
 
+### 既存環境をこのリポジトリの最新版に更新する場合
+
+`git checkout` だけでは GitHub の新しいコミットは取り込まれません。必ず fetch / pull してからビルドします。
+
+```bash
+cd ~/open-audit-docker
+git fetch origin
+git checkout <ブランチ名>
+git pull --ff-only origin <ブランチ名>
+git log --oneline -3   # 最新のコミットになっているか確認
+docker compose up -d --build --force-recreate open-audit open-audit-cmdb
+```
+
+`.env` は Git 管理外のため pull では変わりません。新しい設定項目は `.env.example` と見比べて追記します。
+
 ### `.env`（IP 制限やドメイン、CMDB 設定）を変更した場合
 
 ```bash
@@ -348,6 +439,9 @@ docker compose exec open-audit tail -n 50 /usr/local/open-audit/writable/logs/lo
 
 ### 4. よくある症状と確認ポイント
 
+* **CMDB を更新した後、一覧が空になる・鉛筆ボタンが反応しない**
+  * 旧版の CMDB は静的ファイルにキャッシュ指定がなく、ブラウザが更新前の JS をそのまま使っていたためです。現在はファイル内容のハッシュ付き URL で配信するため起きませんが、旧版から更新した直後は一度だけ **Ctrl + F5**（Mac は Cmd + Shift + R）で強制再読み込みしてください。
+  * 確認：ページのソースで `devices_list.js?v=...` のように `?v=` が付いていれば新しい版です。
 * **CMDB で項目を保存するとエラーになる**
   * `Open-AudIT へのログインに失敗しました`：`.env` の `OA_API_USER` / `OA_API_PASS` を確認し、`docker compose up -d --force-recreate open-audit-cmdb` で再作成します。
   * `no permission` / `HTTP 403`：アカウントのロールが `org_admin` か、対象デバイスの組織が Orgs（またはその配下）に含まれているか確認します。

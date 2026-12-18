@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}CMDB{% endblock %} - Open-AudIT CMDB</title>
   <link rel="icon" href="{{ oa_asset }}/icons/devices.svg" type="image/svg+xml">
-  <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
-  <link href="/static/vendor/datatables/dataTables.bootstrap5.min.css" rel="stylesheet">
-  <link href="/static/css/cmdb.css" rel="stylesheet">
-  <script src="/static/vendor/jquery/jquery.min.js" defer></script>
-  <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
-  <script src="/static/vendor/datatables/dataTables.min.js" defer></script>
-  <script src="/static/vendor/datatables/dataTables.bootstrap5.min.js" defer></script>
-  <script src="/static/js/cmdb.js" defer></script>
+  <link href="{{ static_url('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="{{ static_url('vendor/datatables/dataTables.bootstrap5.min.css') }}" rel="stylesheet">
+  <link href="{{ static_url('css/cmdb.css') }}" rel="stylesheet">
+  <script src="{{ static_url('vendor/jquery/jquery.min.js') }}" defer></script>
+  <script src="{{ static_url('vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
+  <script src="{{ static_url('vendor/datatables/dataTables.min.js') }}" defer></script>
+  <script src="{{ static_url('vendor/datatables/dataTables.bootstrap5.min.js') }}" defer></script>
+  <script src="{{ static_url('js/cmdb.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body class="d-flex flex-column h-100">

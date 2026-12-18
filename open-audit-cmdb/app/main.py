@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import io
 import logging
 import os
@@ -48,6 +49,28 @@ def _icon_svg(name: str) -> str:
     return re.sub(r'\s+', " ", svg)
 
 
+@lru_cache(maxsize=128)
+def static_url(path: str) -> str:
+    """URL of a file under /static with a content hash, so browsers fetch updated JS/CSS
+    right after a deploy instead of reusing a stale cached copy."""
+    digest = hashlib.sha256((STATIC_DIR / path).read_bytes()).hexdigest()[:12]
+    return f"/static/{path}?v={digest}"
+
+
+@app.middleware("http")
+async def static_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        # Versioned URLs (static_url) never change content; plain ones must be revalidated.
+        if request.query_params.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+    elif "text/html" in response.headers.get("content-type", ""):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def icon(name: str, cls: str = "") -> Markup:
     svg = _icon_svg(name).replace(
         'class="lucide', f'aria-hidden="true" class="oa-svg-icon {cls} lucide', 1
@@ -56,7 +79,7 @@ def icon(name: str, cls: str = "") -> Markup:
 
 
 templates.env.globals.update(
-    icon=icon, oa_asset=OA_ASSET_BASE, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled
+    icon=icon, static_url=static_url, oa_asset=OA_ASSET_BASE, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled
 )
 templates.env.filters["type_icon"] = views.type_icon
 
