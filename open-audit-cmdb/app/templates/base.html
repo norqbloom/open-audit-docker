@@ -63,7 +63,7 @@
 
   <footer class="mt-auto oa-footer">
     <div class="container-fluid d-flex justify-content-between small text-secondary py-2">
-      <span>{% if edit_enabled() %}Custom fields are editable (saved via Open-AudIT); other data is read-only{% else %}Read-only view of Open-AudIT data{% endif %}</span>
+      <span>{% if edit_enabled() %}Device details are editable (saved via Open-AudIT); audit data is read-only{% else %}Read-only view of Open-AudIT data{% endif %}</span>
       {% if oa_base_url %}<a href="{{ oa_base_url }}/" target="_blank" rel="noopener">Edit in Open-AudIT</a>{% endif %}
     </div>
   </footer>

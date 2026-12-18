@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
+from app import edits
 from app import sections as sec
 
 # Sections of the "Summary" group that Open-AudIT only lists when they have content.
@@ -34,7 +35,11 @@ def _link(col: sec.Col, raw_value) -> str | None:
     return "/devices?" + urlencode({col.link: raw_value})
 
 
-def build_device_page(detail: dict) -> dict:
+def _edit_info(edit_field: "edits.EditField", raw) -> dict:
+    return {**edit_field.public(), "value": edits.display_value(edit_field, raw)}
+
+
+def build_device_page(detail: dict, editable: bool = False) -> dict:
     device = detail["device"]
     panels = []
     menu: dict[str, list[dict]] = {g: [] for g, _ in sec.GROUPS}
@@ -61,7 +66,7 @@ def build_device_page(detail: dict) -> dict:
             panel["form"] = _chunk(
                 [
                     {"label": f["name"], "value": f["value"], "link": None,
-                     "field": {"id": f["id"], "type": f["type"], "options": f["options"]}}
+                     "edit": _edit_info(edits.custom_field(f), f["value"]) if editable else None}
                     for f in detail["fields"]
                 ],
                 3,
@@ -73,6 +78,7 @@ def build_device_page(detail: dict) -> dict:
                         "label": col.label,
                         "value": _form_value(col, section, detail),
                         "link": _link(col, device.get(col.key)) if col.source == "device" else None,
+                        "edit": _page_edit(col, device) if editable else None,
                     }
                     for col in group
                 ]
@@ -91,6 +97,14 @@ def build_device_page(detail: dict) -> dict:
         "panels": panels,
         "menu": [(key, title, menu[key]) for key, title in sec.GROUPS if menu[key]],
     }
+
+
+def _page_edit(col: sec.Col, device: dict) -> dict | None:
+    column = col.edit_column
+    if not column:
+        return None
+    edit_field = edits.page_field(column, col.label)
+    return _edit_info(edit_field, device.get(column)) if edit_field else None
 
 
 def _chunk(items: list, n: int) -> list[list]:

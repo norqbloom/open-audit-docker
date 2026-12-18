@@ -150,6 +150,10 @@ def devices_list(request: Request):
         {"key": f"cf_{fid}", "label": fields_by_id[fid]["name"], "value": v}
         for fid, v in custom.items() if fid in fields_by_id
     ]
+    can_edit = edits.edit_enabled()
+    bulk_fields = [
+        {**f.public(), "custom": f.is_custom} for f in edits.bulk_fields()
+    ] if can_edit else []
     return templates.TemplateResponse(
         request=request,
         name="devices_list.html",
@@ -165,7 +169,8 @@ def devices_list(request: Request):
             "active_filters": active,
             "filters": {**exact, **{f"cf_{k}": v for k, v in custom.items()}},
             "q": request.query_params.get("q", ""),
-            "can_edit": edits.edit_enabled() and bool(db.custom_fields()),
+            "can_edit": can_edit,
+            "bulk_fields": bulk_fields,
         },
     )
 
@@ -211,13 +216,14 @@ def device_read(request: Request, device_id: int):
     detail = db.get_device_detail(device_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Device not found")
-    page = views.build_device_page(detail)
-    page["can_edit"] = edits.edit_enabled()
+    can_edit = edits.edit_enabled()
+    page = views.build_device_page(detail, editable=can_edit)
+    page["can_edit"] = can_edit
     return templates.TemplateResponse(request=request, name="device_read.html", context=page)
 
 
 # ---------------------------------------------------------------------------
-# Edits (custom fields) - written through the Open-AudIT API
+# Edits (device attributes and custom fields) - written through the Open-AudIT API
 # ---------------------------------------------------------------------------
 
 def _actor(request: Request) -> str:
@@ -258,18 +264,26 @@ def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
 
+def _field_key(payload: dict):
+    """``field`` is cf_<id> or a devices column; ``field_id`` (custom field id) is still accepted."""
+    if "field" in payload:
+        return payload["field"]
+    field_id = payload.get("field_id")
+    return f"cf_{field_id}" if isinstance(field_id, int) else field_id
+
+
 @app.post("/api/devices/{device_id:int}/fields")
 async def update_device_field(request: Request, device_id: int):
     payload = await _edit_payload(request)
     try:
         value = await run_in_threadpool(
-            edits.update_one, device_id, payload.get("field_id"), payload.get("value"), _actor(request)
+            edits.update_one, device_id, _field_key(payload), payload.get("value"), _actor(request)
         )
     except edits.EditError as exc:
         return _error(400, str(exc))
     except OpenAudITError as exc:
         return _error(502, str(exc))
-    return {"value": value}
+    return value
 
 
 @app.post("/api/devices/bulk/fields")
@@ -277,7 +291,7 @@ async def bulk_update_fields(request: Request):
     payload = await _edit_payload(request)
     try:
         result = await run_in_threadpool(
-            edits.update_bulk, payload.get("device_ids") or [], payload.get("field_id"),
+            edits.update_bulk, payload.get("device_ids") or [], _field_key(payload),
             payload.get("value"), _actor(request),
         )
     except edits.EditError as exc:

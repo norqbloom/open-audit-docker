@@ -104,7 +104,10 @@ class OpenAudITClient:
         errors = result.get("errors") if isinstance(result, dict) else None
         if errors:
             message = f"Open-AudIT のエラー: {errors}"
-            if "permission" in str(errors).lower():
+            lowered = str(errors).lower()
+            if "org this user has no permission" in lowered:
+                message += "（OA_API_USER の Orgs に、このデバイスの組織が含まれているか確認してください）"
+            elif "permission" in lowered:
                 message += "（OA_API_USER には org_admin ロールが必要です）"
             raise OpenAudITError(message)
 

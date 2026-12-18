@@ -71,24 +71,28 @@
                 {% for column in p.form %}
                 <div class="col-lg-4">
                   {% for f in column %}
-                  {% if f.field and can_edit %}
-                  <div class="oa-field oa-editable" data-field-id="{{ f.field.id }}" data-original="{{ f.value }}">
-                    <label class="form-label" for="field_{{ f.field.id }}">{{ f.label }}</label>
+                  {% if f.edit %}
+                  {% set e = f.edit %}
+                  <div class="oa-field oa-editable" data-field="{{ e.key }}" data-original="{{ e.value }}">
+                    <label class="form-label" for="edit_{{ e.key }}">{{ f.label }}</label>
                     <div class="input-group">
-                      {% if f.field.type == 'list' %}
-                      <select class="form-select field-input" id="field_{{ f.field.id }}" disabled>
-                        <option value="">(none)</option>
-                        {% for opt in f.field.options %}
-                        <option value="{{ opt }}"{% if opt == f.value %} selected{% endif %}>{{ opt }}</option>
+                      {% if e.kind == 'select' %}
+                      {% set values = e.options|map('first')|list %}
+                      <select class="form-select field-input" id="edit_{{ e.key }}" disabled>
+                        {% if e.key.startswith('cf_') %}<option value="">(none)</option>{% endif %}
+                        {% for opt_value, opt_label in e.options %}
+                        <option value="{{ opt_value }}"{% if opt_value == e.value %} selected{% endif %}>{{ opt_label }}</option>
                         {% endfor %}
-                        {% if f.value and f.value not in f.field.options %}
-                        <option value="{{ f.value }}" selected>{{ f.value }} (not in list)</option>
+                        {% if e.value not in values and (e.value or not e.key.startswith('cf_')) %}
+                        <option value="{{ e.value }}" selected>{{ f.value or e.value or '(none)' }} (not in list)</option>
                         {% endif %}
                       </select>
                       {% else %}
-                      <input type="{{ 'date' if f.field.type == 'date' else 'text' }}" class="form-control field-input"
-                             id="field_{{ f.field.id }}" value="{{ f.value }}" maxlength="1000" disabled>
+                      <input type="{{ 'date' if e.kind == 'date' else ('number' if e.kind == 'int' else 'text') }}"
+                             class="form-control field-input" id="edit_{{ e.key }}" value="{{ e.value }}"
+                             {% if e.kind == 'int' %}min="0" step="1"{% else %}maxlength="{{ e.max_len }}"{% endif %} disabled>
                       {% endif %}
+                      {% if f.link %}<a class="btn btn-outline-secondary field-link" href="{{ f.link }}" title="Devices with the same {{ f.label }}" aria-label="Devices with the same {{ f.label }}">{{ icon('link') }}</a>{% endif %}
                       <button type="button" class="btn btn-outline-secondary field-edit" title="Edit" aria-label="Edit {{ f.label }}">{{ icon('pencil') }}</button>
                       <button type="button" class="btn btn-outline-success field-save d-none" title="Save" aria-label="Save {{ f.label }}">{{ icon('check') }}</button>
                       <button type="button" class="btn btn-outline-secondary field-cancel d-none" title="Cancel" aria-label="Cancel">{{ icon('x') }}</button>

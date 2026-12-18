@@ -18,9 +18,13 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
-  * **カスタムフィールドの編集:** デバイス詳細の Fields セクションで 1 台ずつ、一覧でチェックした複数台をまとめて（最大 500 台）編集できます。
+  * **デバイス情報の編集:** Open-AudIT 標準のデバイス画面で編集できる項目（Name / Organisation / Status / Type / Environment / Class / Location / Owner / Purchase・保証関連の日付 など 63 項目）とカスタムフィールドを、デバイス詳細で 1 台ずつ、一覧でチェックした複数台をまとめて（最大 500 台）編集できます。
+    * 一括編集では、Name / IP / Hostname / Serial / Asset Number のように 1 台ごとに異なるはずの項目は選べません。
+    * Status / Type / Environment / Class の選択肢は Open-AudIT の Attributes、Organisation / Location の選択肢は `OA_API_USER` がアクセスできる組織（とその配下）のものです。
+    * 監査で取得される値（OS・ハードウェアなど）を手で変えると、以後の監査ではその項目は上書きされません（Open-AudIT の仕様：ユーザー編集が優先）。
+    * 監査結果の各セクション、カスタムフィールドの定義、添付ファイル、認証情報、デバイスの追加・削除は Open-AudIT 標準画面で行います。
     * 書き込みは DB 直接ではなく Open-AudIT の API（`app/oa_api.py`）経由で行うため、Open-AudIT 側の権限チェックが効き、各デバイスの Edit Log に記録されます。
-    * list 型は選択肢の値のみ、date 型は `YYYY-MM-DD` 形式のみ受け付けます。空欄で保存すると値をクリアします。
+    * 選択式は選択肢の値のみ、日付は `YYYY-MM-DD`、IP は IPv4/IPv6、ポート番号などは整数のみ受け付けます。空欄で保存すると値をクリアします（Name と選択式の標準項目はクリア不可）。
     * 誰が変更したか（Basic 認証のユーザー名または接続元 IP）は `open-audit-cmdb` コンテナのログにも記録されます。
     * `OA_API_USER` / `OA_API_PASS` が未設定の場合は閲覧専用になります。
 * **Rocky Linux 対応済み GUI テンプレート:** `scripts/audit_linux.sh` をコンテナ内の原本へ読み取り専用（`:ro`）でマウントしており、Web UI からダウンロードするだけで「Rocky Linux 対応済み＋環境ごとの送信先 URL 自動挿入済み」のスクリプトを取得できます。
@@ -51,8 +55,8 @@ open-audit-docker/
 │       ├── db.py                   # MariaDB Read-Only 接続・検索/詳細取得クエリ
 │       ├── sections.py             # デバイス詳細のセクション定義（標準 GUI と同じ構成・列）
 │       ├── views.py                # 詳細画面の表示データ組み立て
-│       ├── oa_api.py               # Open-AudIT JSON API クライアント（カスタムフィールド更新）
-│       ├── edits.py                # カスタムフィールド編集の入力チェック・一括更新
+│       ├── oa_api.py               # Open-AudIT JSON API クライアント（デバイス情報の更新）
+│       ├── edits.py                # デバイス情報・カスタムフィールド編集の入力チェック・一括更新
 │       ├── templates/              # Jinja2 テンプレート（base / devices_list / device_read）
 │       └── static/                 # CSS・JS・同梱ライブラリ（vendor/README.md にライセンス一覧）
 └── scripts/
@@ -100,7 +104,7 @@ vi .env
 | `CMDB_ALLOWED_IPS` | CMDB 画面の許可 IP（スペース区切り） | `"127.0.0.1 ::1 203.0.113.10"` |
 | `CMDB_ENABLE_BASIC_AUTH` | CMDB 画面の Basic 認証有効化（`true` / `false`） | `false` |
 | `CMDB_DB_USER` / `CMDB_DB_PASS` | CMDB が使用する MariaDB Read-Only ユーザー情報 | `cmdb_read` / 任意のパスワード |
-| `OA_API_USER` / `OA_API_PASS` | CMDB からカスタムフィールドを編集するための Open-AudIT アカウント（`org_admin` ロール）。空なら閲覧専用 | `cmdb_api` / 任意 |
+| `OA_API_USER` / `OA_API_PASS` | CMDB からデバイス情報を編集するための Open-AudIT アカウント（`org_admin` ロール）。空なら閲覧専用 | `cmdb_api` / 任意 |
 | `TZ` | タイムゾーン | `Asia/Tokyo` |
 
 ### 2. （任意）Basic 認証ファイルの作成
@@ -163,10 +167,11 @@ docker compose exec open-audit apache2ctl graceful
 
 ### 6. （任意）CMDB 編集用の Open-AudIT アカウントを作成
 
-CMDB からカスタムフィールドを編集する場合は、Open-AudIT に専用アカウントを作成します。
+CMDB からデバイス情報を編集する場合は、Open-AudIT に専用アカウントを作成します。
 
 1. Open-AudIT に管理者でログインし、**Admin → Users → Create Users** を開きます。
-2. 名前（例: `cmdb_api`）とパスワードを設定し、**Roles** に `org_admin`、**Orgs** に編集対象の組織（通常は `Default Organisation`）を指定して作成します。
+2. 名前（例: `cmdb_api`）とパスワードを設定し、**Roles** に `org_admin`、**Orgs** に編集対象の組織を指定して作成します。
+   * Orgs に指定した組織の配下の組織も対象になります。通常は最上位の `Default Organisation` だけを選べば全組織を編集できます。
    * `user` ロールは devices の更新権限がないため、編集時にエラーになります。
 3. `.env` の `OA_API_USER` / `OA_API_PASS` に設定し、CMDB コンテナを再作成します。
 
@@ -174,7 +179,7 @@ CMDB からカスタムフィールドを編集する場合は、Open-AudIT に�
 docker compose up -d --force-recreate open-audit-cmdb
 ```
 
-CMDB の画面フッターが「Custom fields are editable ...」になり、Fields セクションに編集ボタン、一覧に「Bulk Edit」ボタンが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
+CMDB の画面フッターが「Device details are editable ...」になり、デバイス詳細の各項目に編集ボタン、一覧に「Bulk Edit」ボタンが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
 
 ## 監査スクリプトの運用方法（GUI 連携）
 
@@ -343,9 +348,10 @@ docker compose exec open-audit tail -n 50 /usr/local/open-audit/writable/logs/lo
 
 ### 4. よくある症状と確認ポイント
 
-* **CMDB でカスタムフィールドを保存するとエラーになる**
+* **CMDB で項目を保存するとエラーになる**
   * `Open-AudIT へのログインに失敗しました`：`.env` の `OA_API_USER` / `OA_API_PASS` を確認し、`docker compose up -d --force-recreate open-audit-cmdb` で再作成します。
-  * `no permission` / `HTTP 403`：アカウントのロールが `org_admin` か、対象デバイスの組織が Orgs に含まれているか確認します。
+  * `no permission` / `HTTP 403`：アカウントのロールが `org_admin` か、対象デバイスの組織が Orgs（またはその配下）に含まれているか確認します。
+  * Organisation / Location の選択肢に目的の組織・ロケーションが出ない：`OA_API_USER` の Orgs を確認します（選択肢は 60 秒キャッシュされます）。
   * `Open-AudIT に接続できません`：`open-audit` コンテナが起動しているか、`docker compose exec open-audit apache2ctl -S` で `DOMAIN` の VirtualHost が 443 で有効か確認します（CMDB は `https://127.0.0.1` に `Host: DOMAIN` で接続します）。
 * **CMDB 画面で `Internal Server Error`（HTTP 500）が出る**
   1. `docker compose logs --tail=60 open-audit-cmdb` で Traceback を確認します。

@@ -150,11 +150,18 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p class="mb-3">選択した <strong id="bulk-target-count">0</strong> 台のカスタムフィールドを一括で変更します。変更は Open-AudIT 経由で保存され、各デバイスの Edit Log に記録されます。</p>
+        <p class="mb-3">選択した <strong id="bulk-target-count">0</strong> 台の項目を一括で変更します。変更は Open-AudIT 経由で保存され、各デバイスの Edit Log に記録されます。</p>
         <div class="mb-3">
           <label class="form-label" for="bulk-field">Field</label>
           <select class="form-select" id="bulk-field">
-            {% for cf in custom_fields %}<option value="{{ cf.id }}">{{ cf.name }}</option>{% endfor %}
+            <optgroup label="Device">
+              {% for f in bulk_fields if not f.custom %}<option value="{{ f.key }}">{{ f.label }}</option>{% endfor %}
+            </optgroup>
+            {% if bulk_fields|selectattr('custom')|list %}
+            <optgroup label="Fields">
+              {% for f in bulk_fields if f.custom %}<option value="{{ f.key }}">{{ f.label }}</option>{% endfor %}
+            </optgroup>
+            {% endif %}
           </select>
         </div>
         <div class="mb-2">
@@ -175,7 +182,7 @@
 
 <script id="devices-config" type="application/json">{{ {
   "canEdit": can_edit,
-  "customFields": custom_fields,
+  "bulkFields": bulk_fields,
   "columns": columns_json,
   "filters": filters,
   "q": q,

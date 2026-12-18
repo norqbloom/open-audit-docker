@@ -64,7 +64,7 @@
   }
   showPanel("summary", false);
 
-  // ---- Custom field editing (Fields panel) ----
+  // ---- Field editing (standard device attributes and custom fields) ----
   const deviceId = document.getElementById("device-panels").dataset.deviceId;
 
   function setEditing(box, editing) {
@@ -88,13 +88,17 @@
     saveBtn.disabled = true;
     try {
       const result = await cmdb.postJSON(`/api/devices/${encodeURIComponent(deviceId)}/fields`, {
-        field_id: Number(box.dataset.fieldId),
+        field: box.dataset.field,
         value: input.value,
       });
       box.dataset.original = result.value;
       input.value = result.value;
       setEditing(box, false);
       cmdb.toast(`${box.querySelector("label").textContent} を更新しました。`);
+      if (result.reload) {
+        // Name, organisation and location also appear elsewhere on the page.
+        setTimeout(() => window.location.reload(), 600);
+      }
     } catch (err) {
       input.classList.add("is-invalid");
       box.querySelector(".field-error").textContent = err.message;

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -407,3 +408,98 @@ def get_field_values(device_ids: list[int], field_id: int) -> dict[int, str]:
             [field_id, *device_ids],
         )
         return {int(r["device_id"]): sec.text(r["value"]) for r in cur.fetchall()}
+
+
+def device_column_types() -> dict[str, dict]:
+    """Type information for the ``devices`` columns (max length, nullability)."""
+
+    def load():
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT column_name AS name, data_type, character_maximum_length AS max_len "
+                "FROM information_schema.columns "
+                "WHERE table_schema = DATABASE() AND table_name = 'devices'"
+            )
+            return {r["name"]: r for r in cur.fetchall()}
+
+    return _cached("device_columns", load)
+
+
+def get_device_values(device_ids: list[int], column: str) -> dict[int, Any]:
+    """Current value of one ``devices`` column (column must be whitelisted by the caller)."""
+    if not device_ids:
+        return {}
+    if column not in sec.EDITABLE_COLUMNS:
+        raise ValueError(f"column not editable: {column}")
+    placeholders = ",".join(["%s"] * len(device_ids))
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT id, `{column}` AS v FROM devices WHERE id IN ({placeholders})", device_ids
+        )
+        return {int(r["id"]): r["v"] for r in cur.fetchall()}
+
+
+def _api_user_org_ids(cur, username: str) -> set[int]:
+    """Orgs the Open-AudIT API account can act on: its own orgs and their descendants."""
+    cur.execute("SELECT orgs FROM users WHERE name = %s", (username,))
+    row = cur.fetchone()
+    if not row:
+        return set()
+    try:
+        own = {int(o) for o in json.loads(row["orgs"] or "[]")}
+    except (TypeError, ValueError):
+        return set()
+    cur.execute("SELECT id, parent_id FROM orgs")
+    children: dict[int, list[int]] = {}
+    for r in cur.fetchall():
+        if r["parent_id"] is not None and int(r["parent_id"]) != int(r["id"]):
+            children.setdefault(int(r["parent_id"]), []).append(int(r["id"]))
+    result, stack = set(), list(own)
+    while stack:
+        org = stack.pop()
+        if org in result:
+            continue
+        result.add(org)
+        stack.extend(children.get(org, []))
+    return result
+
+
+def edit_options(api_user: str) -> dict[str, list[tuple[str, str]]]:
+    """Choices for the select-type device attributes, as (value, label) pairs.
+
+    Organisations and locations are limited to what the API account may use, like
+    Open-AudIT's own device page does for the logged-in user. (Open-AudIT accepts
+    any org_id through the API, so moving a device to an org outside the account's
+    reach would lock the CMDB out of it.)
+    """
+
+    def load():
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT type, name, value FROM attributes WHERE resource = 'devices' "
+                "AND type IN ('class', 'environment', 'status', 'type') ORDER BY type, name"
+            )
+            options: dict[str, list[tuple[str, str]]] = {}
+            for r in cur.fetchall():
+                key = f"attr:{r['type']}"
+                value = sec.text(r["value"])
+                if any(v == value for v, _ in options.get(key, [])):
+                    continue
+                options.setdefault(key, []).append((value, sec.text(r["name"]) or "(none)"))
+            org_ids = _api_user_org_ids(cur, api_user) if api_user else set()
+            cur.execute("SELECT id, name FROM orgs ORDER BY name")
+            options["orgs"] = [
+                (str(r["id"]), r["name"]) for r in cur.fetchall() if int(r["id"]) in org_ids
+            ]
+            # Open-AudIT always offers the locations of the default org (id 1) too.
+            location_orgs = org_ids | {1} if org_ids else set()
+            cur.execute("SELECT id, name, org_id FROM locations ORDER BY name")
+            options["locations"] = [
+                (str(r["id"]), r["name"]) for r in cur.fetchall()
+                if int(r["org_id"]) in location_orgs
+            ]
+        options["yn"] = [("n", "No"), ("y", "Yes")]
+        return options
+
+    return _cached(f"edit_options:{api_user}", load)
+

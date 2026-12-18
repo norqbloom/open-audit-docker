@@ -167,7 +167,7 @@
     window.location.href = `/devices/export.csv?${query.toString()}`;
   });
 
-  // ---- Bulk edit of custom fields ----
+  // ---- Bulk edit (device attributes and custom fields) ----
   if (config.canEdit) {
     const bulkBtn = document.getElementById("bulk-edit");
     const selectAll = document.getElementById("select-all");
@@ -207,14 +207,18 @@
     });
     table.on("draw.dt", refreshSelectionUi);
 
+    const currentField = () => config.bulkFields.find((f) => f.key === fieldSelect.value);
+
     function renderValueInput() {
-      const field = config.customFields.find((f) => String(f.id) === fieldSelect.value);
+      const field = currentField();
       valueWrap.replaceChildren();
       let input;
-      if (field && field.type === "list") {
+      if (field && field.kind === "select") {
         input = document.createElement("select");
         input.className = "form-select";
-        [["", "(none / clear)"], ...field.options.map((o) => [o, o])].forEach(([v, label]) => {
+        const choices = field.options.map(([v, label]) => [v, label]);
+        if (field.custom) choices.unshift(["", "(none / clear)"]);
+        choices.forEach(([v, label]) => {
           const opt = document.createElement("option");
           opt.value = v;
           opt.textContent = label;
@@ -223,8 +227,14 @@
       } else {
         input = document.createElement("input");
         input.className = "form-control";
-        input.type = field && field.type === "date" ? "date" : "text";
-        input.maxLength = 1000;
+        if (field && field.kind === "int") {
+          input.type = "number";
+          input.min = "0";
+          input.step = "1";
+        } else {
+          input.type = field && field.kind === "date" ? "date" : "text";
+          input.maxLength = field ? field.max_len : 1000;
+        }
         input.placeholder = "空欄で値をクリア";
       }
       input.id = "bulk-value";
@@ -240,15 +250,17 @@
     });
 
     applyBtn.addEventListener("click", async () => {
-      const field = config.customFields.find((f) => String(f.id) === fieldSelect.value);
-      const value = document.getElementById("bulk-value").value;
-      const label = value === "" ? "（空欄）" : value;
-      if (!window.confirm(`${selected.size} 台の「${field.name}」を ${label} に変更します。よろしいですか？`)) return;
+      const field = currentField();
+      const input = document.getElementById("bulk-value");
+      const value = input.value;
+      const shown = input.tagName === "SELECT" ? input.selectedOptions[0].textContent : value;
+      const label = value === "" ? "（空欄）" : shown;
+      if (!window.confirm(`${selected.size} 台の「${field.label}」を ${label} に変更します。よろしいですか？`)) return;
       applyBtn.disabled = true;
       errorEl.textContent = "";
       try {
         const result = await cmdb.postJSON("/api/devices/bulk/fields", {
-          field_id: field.id,
+          field: field.key,
           value,
           device_ids: [...selected].map(Number),
         });

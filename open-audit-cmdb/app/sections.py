@@ -125,6 +125,17 @@ class Col:
     source: str = "device"
     # Optional: device list filter applied by the "view similar" link button.
     link: str | None = None
+    # Optional: the ``devices`` column edited through this field when it is not ``key``
+    # (e.g. "Organisation" shows org_name but edits org_id). See EDITABLE_COLUMNS.
+    edit: str | None = None
+
+    @property
+    def edit_column(self) -> str | None:
+        if self.edit:
+            return self.edit
+        if self.source == "device" and self.key in EDITABLE_COLUMNS:
+            return self.key
+        return None
 
 
 @dataclass(frozen=True)
@@ -137,6 +148,100 @@ class Section:
     columns: tuple = ()  # table: tuple[Col]; form: tuple[tuple[Col, ...], ...] (3 columns)
     icon: str | None = None  # Open-AudIT icon name (defaults to key)
     order: tuple[str, ...] = field(default_factory=tuple)
+
+
+# ---------------------------------------------------------------------------
+# Editable device attributes
+# ---------------------------------------------------------------------------
+# The ``devices`` columns that Open-AudIT 6.0.4's device page lets a user edit
+# (read_field/read_select with $update in devicesRead.php, Community edition).
+# kind: text | date | int | ip | select. options (select only): "attr:<type>"
+# (attributes table), "orgs", "locations" or "yn". bulk=False for values that are
+# unique per device, so the bulk editor does not offer them.
+
+@dataclass(frozen=True)
+class EditSpec:
+    kind: str = "text"
+    options: str | None = None
+    bulk: bool = True
+    required: bool = False
+
+
+_UNIQUE = EditSpec(bulk=False)
+_DATE = EditSpec("date")
+
+EDITABLE_COLUMNS: dict[str, EditSpec] = {
+    # Summary
+    "name": EditSpec(bulk=False, required=True),
+    "org_id": EditSpec("select", "orgs"),
+    "manufacturer": EditSpec(),
+    "os_group": EditSpec(),
+    "ip": EditSpec("ip", bulk=False),
+    "status": EditSpec("select", "attr:status"),
+    "model": EditSpec(),
+    "os_name": EditSpec(),
+    "type": EditSpec("select", "attr:type"),
+    "environment": EditSpec("select", "attr:environment"),
+    "serial": _UNIQUE,
+    "description": EditSpec(),
+    # Details
+    "hostname": _UNIQUE,
+    "dns_hostname": _UNIQUE,
+    "form_factor": EditSpec(),
+    "os_family": EditSpec(),
+    "domain": EditSpec(),
+    "dns_domain": EditSpec(),
+    "class": EditSpec("select", "attr:class"),
+    "os_installation_date": _DATE,
+    "fqdn": _UNIQUE,
+    "dns_fqdn": _UNIQUE,
+    "function": EditSpec(),
+    # Cellular Details
+    "service_number": _UNIQUE,
+    "service_network": EditSpec(),
+    "serial_imei": _UNIQUE,
+    "service_type": EditSpec(),
+    "service_provider": EditSpec(),
+    "serial_sim": _UNIQUE,
+    "service_plan": EditSpec(),
+    "unlock_pin": _UNIQUE,
+    # FirstWave (Open-AudIT fills the group/role/... lists from NMIS integrations;
+    # without one they are free text here)
+    "nmis_manage": EditSpec("select", "yn"),
+    "nmis_name": _UNIQUE,
+    "nmis_notes": EditSpec(),
+    "omk_uuid": _UNIQUE,
+    "nmis_group": EditSpec(),
+    "nmis_role": EditSpec(),
+    "nmis_business_service": EditSpec(),
+    "nmis_customer": EditSpec(),
+    "nmis_poller_uuid": EditSpec(),
+    # Location
+    "location_id": EditSpec("select", "locations"),
+    "owner": EditSpec(),
+    "switch_device_id": EditSpec("int"),
+    "switch_port": EditSpec("int", bulk=False),
+    "patch_panel": EditSpec(),
+    "patch_panel_port": EditSpec("int", bulk=False),
+    # Purchase
+    "purchase_invoice": EditSpec(),
+    "purchase_order_number": EditSpec(),
+    "purchase_cost_center": EditSpec(),
+    "purchase_vendor": EditSpec(),
+    "purchase_amount": EditSpec(),
+    "purchase_date": _DATE,
+    "purchase_service_contract_number": EditSpec(),
+    "asset_number": _UNIQUE,
+    "asset_tag": _UNIQUE,
+    "lease_expiry_date": _DATE,
+    "end_of_production": _DATE,
+    "end_of_service": _DATE,
+    "end_of_life": _DATE,
+    "warranty_duration": EditSpec("int"),
+    "warranty_expires": _DATE,
+    "warranty_status": EditSpec(),
+    "maintenance_expires": _DATE,
+}
 
 
 def _form(*columns: tuple[Col, ...]) -> tuple:
@@ -155,7 +260,7 @@ SECTIONS: tuple[Section, ...] = (
     Section(
         "summary", "Summary", "summary", "form",
         columns=_form(
-            (Col("Name", "name"), Col("Organisation", "org_name"),
+            (Col("Name", "name"), Col("Organisation", "org_name", edit="org_id"),
              Col("Manufacturer", "manufacturer", link="manufacturer"),
              Col("OS Group", "os_group", link="os_group")),
             (Col("IP", "ip", ip), Col("Status", "status"),
@@ -248,7 +353,7 @@ SECTIONS: tuple[Section, ...] = (
              Col("NMIS Notes", "nmis_notes"), Col("OMK UUID", "omk_uuid")),
             (Col("NMIS Group", "nmis_group"), Col("NMIS Role", "nmis_role")),
             (Col("NMIS Business Service", "nmis_business_service"),
-             Col("NMIS Customer", "nmis_customer"), Col("NMIS Poller", "nmis_poller")),
+             Col("NMIS Customer", "nmis_customer"), Col("NMIS Poller", "nmis_poller_uuid")),
         ),
     ),
     Section(
@@ -265,7 +370,7 @@ SECTIONS: tuple[Section, ...] = (
     Section(
         "location", "Location", "summary", "form",
         columns=_form(
-            (Col("Location", "location_name", source="extra"),
+            (Col("Location", "location_name", source="extra", edit="location_id"),
              Col("Address", "location_address", source="extra"),
              Col("City", "location_city", source="extra"),
              Col("State", "location_state", source="extra"),
