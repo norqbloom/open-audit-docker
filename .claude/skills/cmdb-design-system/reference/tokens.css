@@ -1,0 +1,66 @@
+/* CMDB Console — tokens.json から生成（Carbon v11 Gray 10）。値を変えるときは tokens.json とデザインシステムを先に直す。 */
+/* フォント: https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@300;400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono&display=swap */
+:root {
+  --background: #f4f4f4;
+  --layer-01: #ffffff;
+  --layer-accent-01: #e0e0e0;
+  --layer-hover-01: #e8e8e8;
+  --field-01: #ffffff;
+  --border-subtle-01: #e0e0e0;
+  --border-strong-01: #8d8d8d;
+  --text-primary: #161616;
+  --text-secondary: #525252;
+  --text-placeholder: rgba(22, 22, 22, 0.4);
+  --text-on-color: #ffffff;
+  --text-error: #da1e28;
+  --link-primary: #0f62fe;
+  --link-primary-hover: #0043ce;
+  --interactive: #0f62fe;
+  --button-primary-hover: #0050e6;
+  --button-secondary: #393939;
+  --focus: #0f62fe;
+  --support-success: #24a148;
+  --support-warning: #f1c21b;
+  --support-error: #da1e28;
+  --support-info: #0043ce;
+  --icon-secondary: #525252;
+  --notification-warning-bg: #fcf4d6;
+  --ui-shell-header: #161616;
+  --ui-shell-header-text: #f4f4f4;
+  --ui-shell-header-border: #393939;
+  --tag-blue-bg: #d0e2ff;
+  --tag-blue-text: #0043ce;
+  --tag-green-bg: #a7f0ba;
+  --tag-green-text: #0e6027;
+  --tag-red-bg: #ffd7d9;
+  --tag-red-text: #a2191f;
+  --tag-gray-bg: #e0e0e0;
+  --tag-gray-text: #161616;
+  --font-sans: "IBM Plex Sans JP", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --spacing-01: 2px;
+  --spacing-02: 4px;
+  --spacing-03: 8px;
+  --spacing-04: 12px;
+  --spacing-05: 16px;
+  --spacing-06: 24px;
+  --spacing-07: 32px;
+  --spacing-08: 40px;
+  --spacing-09: 48px;
+  --radius-none: 0px;
+  --radius-tag: 12px;
+  --radius-round: 50%;
+  --size-sm: 32px;
+  --size-md: 40px;
+  --size-lg: 48px;
+  --size-side-nav: 256px;
+}
+.heading-04 { font-family: var(--font-sans); font-size: 28px; line-height: 36px; font-weight: 400; letter-spacing: 0px; }
+.heading-03 { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 400; letter-spacing: 0px; }
+.heading-02 { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: 0px; }
+.heading-compact-01 { font-family: var(--font-sans); font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 0.16px; }
+.body-01 { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0.16px; }
+.body-compact-01 { font-family: var(--font-sans); font-size: 14px; line-height: 18px; font-weight: 400; letter-spacing: 0.16px; }
+.label-01 { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.32px; }
+.code-01 { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.32px; }
+.code-02 { font-family: var(--font-mono); font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0.32px; }
