@@ -270,12 +270,22 @@
       input.id = "bulk-value";
       valueWrap.appendChild(input);
     }
-    fieldSelect.addEventListener("change", renderValueInput);
+    // Saving takes two presses: the first shows what will change, the second applies it.
+    const confirmBox = document.getElementById("bulk-confirm");
+    function resetConfirm() {
+      confirmBox.classList.add("d-none");
+      applyBtn.textContent = "変更を保存";
+      delete applyBtn.dataset.confirm;
+    }
+    fieldSelect.addEventListener("change", () => { renderValueInput(); resetConfirm(); });
+    valueWrap.addEventListener("input", resetConfirm);
+    valueWrap.addEventListener("change", resetConfirm);
 
     bulkBtn.addEventListener("click", () => {
       document.getElementById("bulk-target-count").textContent = selected.size;
       errorEl.textContent = "";
       renderValueInput();
+      resetConfirm();
       modal.show();
     });
 
@@ -285,7 +295,14 @@
       const value = input.value;
       const shown = input.tagName === "SELECT" ? input.selectedOptions[0].textContent : value;
       const label = value === "" ? "（空欄）" : shown;
-      if (!window.confirm(`${selected.size} 台の「${field.label}」を ${label} に変更します。よろしいですか？`)) return;
+      const summary = `${selected.size} 台の「${field.label}」を ${label} に変更します。`;
+      if (applyBtn.dataset.confirm !== summary) {
+        document.getElementById("bulk-confirm-text").textContent = `${summary}よろしければ「確定して保存」を押してください。`;
+        confirmBox.classList.remove("d-none");
+        applyBtn.textContent = "確定して保存";
+        applyBtn.dataset.confirm = summary;
+        return;
+      }
       applyBtn.disabled = true;
       errorEl.textContent = "";
       try {
@@ -302,6 +319,7 @@
           cmdb.toast(message, "warning");
         } else {
           modal.hide();
+          resetConfirm();
           cmdb.toast(message);
           selected.clear();
         }

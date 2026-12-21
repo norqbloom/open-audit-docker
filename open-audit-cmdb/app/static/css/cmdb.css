@@ -114,7 +114,7 @@ a:hover { color: var(--cds-link-primary-hover); text-decoration: underline; }
 }
 .cds-header a { color: var(--cds-ui-shell-header-text); text-decoration: none; }
 .cds-header__name { font-weight: 600; }
-.cds-header__sub { color: #c6c6c6; }
+.cds-header__sub { color: var(--cds-ui-shell-header-text); }
 .cds-header__actions { margin-left: auto; display: flex; align-items: center; gap: var(--cds-spacing-05); }
 
 .cds-shell { display: flex; flex-wrap: wrap; align-items: stretch; min-height: calc(100vh - var(--cds-size-lg)); }
@@ -209,7 +209,7 @@ a:hover { color: var(--cds-link-primary-hover); text-decoration: underline; }
   display: flex;
   align-items: flex-start;
   gap: var(--cds-spacing-04);
-  padding: 14px var(--cds-spacing-05);
+  padding: var(--cds-spacing-04) var(--cds-spacing-05);
   background: var(--cds-notification-warning-bg);
   border-left: 3px solid var(--cds-support-warning);
 }
@@ -235,7 +235,7 @@ a:hover { color: var(--cds-link-primary-hover); text-decoration: underline; }
 .cds-attr { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .cds-attr th, .cds-attr td {
   border-bottom: 1px solid var(--cds-border-subtle-01);
-  padding: 11px var(--cds-spacing-05);
+  padding: var(--cds-spacing-04) var(--cds-spacing-05);
   text-align: left;
   vertical-align: top;
   font-size: 14px;
@@ -304,7 +304,7 @@ a:hover { color: var(--cds-link-primary-hover); text-decoration: underline; }
   display: flex;
   align-items: center;
   gap: var(--cds-spacing-03);
-  height: var(--cds-size-lg);
+  height: var(--cds-size-md);
   padding: 0 var(--cds-spacing-05);
   background: var(--cds-background);
   border-bottom: 1px solid var(--cds-border-strong-01);
@@ -421,3 +421,28 @@ div.dt-container .dt-length select.form-select { box-shadow: none; }
   .cds-content { padding: var(--cds-spacing-06) var(--cds-spacing-05) var(--cds-spacing-09); }
   .cds-page-actions { margin-left: 0; }
 }
+
+/* Checkbox focus: the design system's 2px focus line instead of Bootstrap's glow */
+.form-check-input:focus { box-shadow: none; border-color: var(--cds-text-primary); }
+.form-check-input:focus-visible { outline: 2px solid var(--cds-focus); outline-offset: 1px; }
+
+/* Toast notification (low contrast): white surface, coloured left line and icon */
+.cds-toast {
+  display: none;
+  align-items: flex-start;
+  gap: var(--cds-spacing-04);
+  min-width: 288px;
+  max-width: 480px;
+  padding: var(--cds-spacing-04) var(--cds-spacing-05);
+  background: var(--cds-layer-01);
+  color: var(--cds-text-primary);
+  border-left: 3px solid var(--cds-support-success);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.cds-toast.is-open { display: flex; }
+.cds-toast--error { border-left-color: var(--cds-support-error); }
+.cds-toast--warning { border-left-color: var(--cds-support-warning); }
+.cds-toast svg { margin-top: 2px; }
+.cds-toast__body { flex: 1; min-width: 0; }
+.cds-toast__close { border: 0; background: transparent; color: var(--cds-icon-secondary); width: var(--cds-size-sm); height: var(--cds-size-sm); margin: -6px -8px 0 0; cursor: pointer; }
+.cds-toast-region { position: fixed; right: var(--cds-spacing-05); bottom: var(--cds-spacing-05); z-index: 1100; }

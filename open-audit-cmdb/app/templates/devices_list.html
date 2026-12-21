@@ -128,7 +128,11 @@
           <label class="cds-label-01" for="bulk-value">値</label>
           <div id="bulk-value-wrap"></div>
         </div>
-        <div class="cds-unset small" id="bulk-error" style="white-space: pre-line;"></div>
+        <div class="cds-notification mt-3 d-none" id="bulk-confirm" role="status">
+          {{ cds_icon('warning') }}
+          <div id="bulk-confirm-text"></div>
+        </div>
+        <div class="cds-unset small mt-2" id="bulk-error" style="white-space: pre-line;"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="cds-btn cds-btn--secondary" data-bs-dismiss="modal">キャンセル</button>

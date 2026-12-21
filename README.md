@@ -128,7 +128,7 @@ Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目�
 
 * **操作**
   * 詳細画面：行にカーソルを合わせると出る鉛筆（「編集」ボタンを押すと全項目に常に表示）→ 変更 →「保存」（または Enter）、「キャンセル」（または Esc）で取り消し。見出し・タイル・通知に出る項目（Name / Organisation / Location / Status / Environment / Class / Owner / Maintenance Expires / IP / Manufacturer / Model / OS Name）を保存するとページを再読み込み。
-  * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→ 青い帯の「項目を一括編集」→ 項目と値を選んで「変更を保存」（確認ダイアログあり）。一度に最大 500 台。
+  * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→ 青い帯の「項目を一括編集」→ 項目と値を選んで「変更を保存」→ 画面内に変更内容の確認が出るので「確定して保存」。一度に最大 500 台。
   * 一括編集では値が既に同じデバイスは書き込まない（Edit Log を汚さない）。結果は「更新 / 変更なし / 失敗」の台数で表示。
   * 一括編集で選べない項目（1 台ごとに異なるはずのもの）：Name、IP、Serial、Hostname、DNS Hostname、FQDN、DNS FQDN、Service Number、Serial IMEI、Serial SIM、Unlock PIN、NMIS Name、OMK UUID、Asset Number、Asset Tag、Switch Port、Patch Panel Port。
 * **選択肢**
