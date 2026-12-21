@@ -98,6 +98,8 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 * **デバイス一覧（`/devices`）**
   * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。選ぶとすぐ反映。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件はチップで表示し、× で外せる。
   * 表：DataTables のサーバーサイド処理（`/api/devices`）。表の上の帯に件数・検索欄・「表の設定」（表示する列の選択）・「CSV で書き出す」（`/devices/export.csv`、Excel 向け BOM 付き UTF-8）。列ごとの検索行、ソート、表の下に表示件数・件数・ページ送り。
+  * 既定の列と並び順は Open-AudIT 標準の一覧と同じ（ID / Icon / Type / Name / IP / DNS FQDN / Description / OS Family / Manufacturer / Status / Identification、Name の昇順）。Organisation・Location・Model・カスタムフィールドなどは「表の設定」で表示でき、選んだ列はブラウザに保存される。
+  * 並べ替え：並べ替え中の列だけに上向き（昇順）／下向き（降順）の矢印を表示し、ほかの列は見出しにカーソルを合わせると上下の矢印が出る。
   * 状態はアイコン＋文字（Production＝✓ 稼働中、Maintenance / Retired / Unallocated＝⊖、Deleted / Lost＝×）。環境は「本番」が青タグ、それ以外は灰色タグ。
   * 絞り込みは URL のクエリ（`os_family=`, `type=`, `status=`, `org_id=`, `cf_<id>=` など）で表し、ブックマーク可能。
   * 編集が有効なときは先頭にチェックボックス列が付く。行を選ぶと表の上の帯が青い一括操作バー（「n 件選択中」・項目を一括編集・キャンセル）に切り替わる。

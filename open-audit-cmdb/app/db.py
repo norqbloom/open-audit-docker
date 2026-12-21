@@ -100,10 +100,10 @@ class ListColumn:
     orderable: bool = True
 
 
-# Default visible columns follow Open-AudIT's devices_default_display_columns
-# (id, icon, type, name, ip, dns_fqdn, identification, description, manufacturer, os_family,
-# status). Organisation, location and the custom fields are added because they are what the
-# CMDB is mostly used to filter by.
+# Default columns, their order and the default sort (Name, ascending) match what the
+# Open-AudIT 6.0.4 device list shows out of the box: Id, Icon, Type, Name, IP, DNS FQDN,
+# Description, OS Family, Manufacturer, Status, Identification. Everything else, custom
+# fields included, can be switched on in the column chooser.
 BASE_COLUMNS: tuple[ListColumn, ...] = (
     ListColumn("id", "ID", "d.id", None),
     ListColumn("icon", "Icon", "d.icon", None, orderable=False),
@@ -111,17 +111,17 @@ BASE_COLUMNS: tuple[ListColumn, ...] = (
     ListColumn("name", "Name", "d.name", "d.name"),
     ListColumn("ip", "IP", "d.ip", _IP_SEARCH, fmt=sec.ip),
     ListColumn("dns_fqdn", "DNS FQDN", "d.dns_fqdn", "d.dns_fqdn"),
-    ListColumn("identification", "Identification", "d.identification", "d.identification",
-               visible=False),
     ListColumn("description", "Description", "d.description", "d.description"),
+    ListColumn("os_family", "OS Family", "d.os_family", "d.os_family"),
     ListColumn("manufacturer", "Manufacturer", "d.manufacturer", "d.manufacturer"),
+    ListColumn("status", "Status", "d.status", "d.status"),
+    ListColumn("identification", "Identification", "d.identification", "d.identification"),
+    # Not shown by default (chosen in "表の設定"):
     ListColumn("model", "Model", "d.model", "d.model", visible=False),
     ListColumn("serial", "Serial", "d.serial", "d.serial", visible=False),
-    ListColumn("os_family", "OS Family", "d.os_family", "d.os_family"),
     ListColumn("os_name", "OS Name", "d.os_name", "d.os_name", visible=False),
-    ListColumn("status", "Status", "d.status", "d.status"),
     ListColumn("environment", "Environment", "d.environment", "d.environment", visible=False),
-    ListColumn("org_name", "Organisation", "o.name", "o.name"),
+    ListColumn("org_name", "Organisation", "o.name", "o.name", visible=False),
     ListColumn("location_name", "Location", "l.name", "l.name", visible=False),
     ListColumn("last_seen", "Last Seen", "d.last_seen", "d.last_seen", visible=False),
 )
@@ -159,7 +159,7 @@ def list_columns() -> list[ListColumn]:
     cols = list(BASE_COLUMNS)
     for f in custom_fields():
         expr = _field_value_sql(f["id"])
-        cols.append(ListColumn(f["key"], f["name"], expr, expr))
+        cols.append(ListColumn(f["key"], f["name"], expr, expr, visible=False))
     return cols
 
 

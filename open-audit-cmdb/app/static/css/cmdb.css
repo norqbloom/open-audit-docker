@@ -446,3 +446,40 @@ div.dt-container .dt-length select.form-select { box-shadow: none; }
 .cds-toast__body { flex: 1; min-width: 0; }
 .cds-toast__close { border: 0; background: transparent; color: var(--cds-icon-secondary); width: var(--cds-size-sm); height: var(--cds-size-sm); margin: -6px -8px 0 0; cursor: pointer; }
 .cds-toast-region { position: fixed; right: var(--cds-spacing-05); bottom: var(--cds-spacing-05); z-index: 1100; }
+
+/* Sort indicators (Carbon data table): no arrows on unsorted columns, a double arrow on hover,
+   a single arrow pointing up (ascending) or down (descending) on the sorted column. */
+.cds-table thead th .dt-column-order::before,
+.cds-table thead th .dt-column-order::after { content: none !important; display: none !important; }
+.cds-table thead > tr > th.dt-orderable-asc .dt-column-order,
+.cds-table thead > tr > th.dt-orderable-desc .dt-column-order,
+.cds-table thead > tr > th.dt-ordering-asc .dt-column-order,
+.cds-table thead > tr > th.dt-ordering-desc .dt-column-order {
+  position: absolute;
+  right: var(--cds-spacing-03);
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  background: no-repeat center / 16px 16px;
+  opacity: 0;
+}
+.cds-table thead > tr > th.dt-orderable-asc:hover .dt-column-order,
+.cds-table thead > tr > th.dt-orderable-desc:hover .dt-column-order {
+  opacity: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 2.5v10M2.5 5 5 2.5 7.5 5M11 13.5v-10M8.5 11l2.5 2.5 2.5-2.5' fill='none' stroke='%23525252' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+.cds-table thead > tr > th.dt-ordering-asc .dt-column-order,
+.cds-table thead > tr > th.dt-ordering-asc:hover .dt-column-order {
+  opacity: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 13V3M4 7l4-4 4 4' fill='none' stroke='%23161616' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+.cds-table thead > tr > th.dt-ordering-desc .dt-column-order,
+.cds-table thead > tr > th.dt-ordering-desc:hover .dt-column-order {
+  opacity: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M4 9l4 4 4-4' fill='none' stroke='%23161616' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+.cds-table thead > tr > th.dt-orderable-asc,
+.cds-table thead > tr > th.dt-orderable-desc,
+.cds-table thead > tr > th.dt-ordering-asc,
+.cds-table thead > tr > th.dt-ordering-desc { position: relative; padding-right: var(--cds-spacing-07); }
