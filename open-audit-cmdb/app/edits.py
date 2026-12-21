@@ -28,8 +28,9 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 # Open-AudIT's "no date" value: the default of every date column in `devices`.
 EMPTY_DATE = "2000-01-01"
-# Saving these changes what other parts of the device page show (title, location, ...).
-_RELOAD_COLUMNS = {"name", "org_id", "location_id"}
+# Saving these changes what the page header, key tiles or notification show.
+_RELOAD_COLUMNS = {"name", "org_id", "location_id", "status", "environment", "class", "owner",
+                   "maintenance_expires", "ip", "manufacturer", "model", "os_name"}
 
 
 class EditError(ValueError):

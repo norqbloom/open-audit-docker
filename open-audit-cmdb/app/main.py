@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from app import db, edits, views
+from app import db, edits, ui, views
 from app.oa_api import OpenAudITError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -79,7 +79,9 @@ def icon(name: str, cls: str = "") -> Markup:
 
 
 templates.env.globals.update(
-    icon=icon, static_url=static_url, oa_asset=OA_ASSET_BASE, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled
+    icon=icon, static_url=static_url, oa_asset=OA_ASSET_BASE,
+    status_indicator=ui.status_indicator, status_tag=ui.status_tag, environment_tag=ui.environment_tag,
+    cds_tag=ui.tag, cds_icon=ui.icon, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled
 )
 templates.env.filters["type_icon"] = views.type_icon
 
@@ -162,16 +164,29 @@ def devices_list(request: Request):
     exact, custom = _filters_from_params(request.query_params)
     columns = db.list_columns()
     facet_data = db.facets()
-    org_names = {str(o["id"]): o["name"] for o in facet_data["orgs"]}
-    active = [
-        {"key": k, "label": k.replace("_", " ").title(),
-         "value": org_names.get(v, v) if k == "org_id" else v}
-        for k, v in exact.items()
+
+    def opts(rows, key="value", label=None):
+        return [{"value": str(r[key]), "label": f"{r[label or key]}（{r['n']}）"} for r in rows]
+
+    # Filters offered as dropdowns above the table; any other exact filter (for example a
+    # "devices with the same manufacturer" link from the detail page) is shown as a chip.
+    dropdowns = [
+        {"key": "os_family", "label": "OS Family", "options": opts(facet_data["os_families"])},
+        {"key": "type", "label": "Type", "options": opts(facet_data["types"])},
+        {"key": "status", "label": "Status", "options": [
+            {"value": str(r["value"]), "label": f"{ui.STATUS.get(r['value'], (0, r['value']))[1]}（{r['n']}）"}
+            for r in facet_data["statuses"]]},
+        {"key": "environment", "label": "Environment", "options": [
+            {"value": str(r["value"]), "label": f"{ui.ENVIRONMENT.get(r['value'], (0, r['value']))[1]}（{r['n']}）"}
+            for r in facet_data["environments"]]},
+        {"key": "org_id", "label": "Organisation", "options": opts(facet_data["orgs"], "id", "name")},
+        {"key": "location_id", "label": "Location", "options": opts(facet_data["locations"], "id", "name")},
     ]
-    fields_by_id = {f["id"]: f for f in db.custom_fields()}
-    active += [
-        {"key": f"cf_{fid}", "label": fields_by_id[fid]["name"], "value": v}
-        for fid, v in custom.items() if fid in fields_by_id
+    dropdown_keys = {d["key"] for d in dropdowns}
+    chip_labels = {"os_group": "OS Group", "manufacturer": "Manufacturer", "model": "Model"}
+    active = [
+        {"key": k, "label": chip_labels.get(k, k), "value": v}
+        for k, v in exact.items() if k not in dropdown_keys
     ]
     can_edit = edits.edit_enabled()
     bulk_fields = [
@@ -188,7 +203,7 @@ def devices_list(request: Request):
                 for c in columns
             ],
             "custom_fields": db.custom_fields(),
-            "facets": facet_data,
+            "dropdowns": dropdowns,
             "active_filters": active,
             "filters": {**exact, **{f"cf_{k}": v for k, v in custom.items()}},
             "q": request.query_params.get("q", ""),

@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="ja" class="h-100">
+<html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}CMDB{% endblock %} - Open-AudIT CMDB</title>
+  <title>{% block title %}CMDB{% endblock %} - CMDB</title>
   <link rel="icon" href="{{ oa_asset }}/icons/devices.svg" type="image/svg+xml">
+  <link href="{{ static_url('vendor/ibm-plex/ibm-plex.css') }}" rel="stylesheet">
   <link href="{{ static_url('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
   <link href="{{ static_url('vendor/datatables/dataTables.bootstrap5.min.css') }}" rel="stylesheet">
   <link href="{{ static_url('css/cmdb.css') }}" rel="stylesheet">
@@ -15,58 +16,30 @@
   <script src="{{ static_url('js/cmdb.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body class="d-flex flex-column h-100">
-  <nav class="navbar navbar-expand-md navbar-dark oa-navbar">
-    <div class="container-fluid">
-      <a class="navbar-brand" href="/devices">
-        <img class="oa-brand-logo" src="{{ oa_asset }}/icons/devices.svg" alt="" onerror="this.style.display='none'">
-        Open-AudIT CMDB
-      </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-              aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="mainNav">
-        <ul class="navbar-nav">
-          <li class="nav-item"><a class="nav-link{% if request.url.path.startswith('/devices') %} active{% endif %}" href="/devices">Devices</a></li>
-        </ul>
-        {% if oa_base_url %}
-        <ul class="navbar-nav ms-auto">
-          <li class="nav-item">
-            <a class="nav-link" href="{{ oa_base_url }}/" target="_blank" rel="noopener">Open-AudIT {{ icon('external-link', 'ms-1') }}</a>
-          </li>
-        </ul>
-        {% endif %}
-      </div>
+<body>
+  <a class="visually-hidden-focusable cds-btn cds-btn--primary" href="#main">本文へ移動</a>
+  <header class="cds-header">
+    <a class="cds-header__name" href="/devices">CMDB</a>
+    <span class="cds-header__sub">Open-AudIT 連携</span>
+    <div class="cds-header__actions">
+      <span class="cds-header__sub">{% if edit_enabled() %}編集できます（Open-AudIT 経由で保存）{% else %}閲覧専用{% endif %}</span>
     </div>
-  </nav>
+  </header>
 
-  <div class="oa-subnav">
-    <div class="container-fluid d-flex align-items-center justify-content-between">
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-0">
-          <li class="breadcrumb-item"><a href="/devices">Home</a></li>
-          {% block breadcrumb %}{% endblock %}
-        </ol>
-      </nav>
-      <form class="d-flex oa-quicksearch" role="search" action="/devices" method="get">
-        <input class="form-control form-control-sm" type="search" name="q" placeholder="Device Name or IP"
-               aria-label="Device Name or IP" value="{{ q|default('') }}">
-        <button class="btn btn-sm btn-oa-info ms-1" type="submit">Search</button>
-      </form>
-    </div>
+  <div class="cds-shell">
+    <nav class="cds-side-nav" aria-label="メニュー">
+      <div class="cds-side-nav__label cds-label-01">インベントリ</div>
+      <a href="/devices"{% if request.url.path.startswith('/devices') %} class="active" aria-current="page"{% endif %}>デバイス</a>
+      {% if oa_base_url %}
+      <div class="cds-side-nav__label cds-label-01">外部</div>
+      <a href="{{ oa_base_url }}/" target="_blank" rel="noopener">Open-AudIT を開く {{ icon('external-link') }}</a>
+      {% endif %}
+    </nav>
+
+    <main class="cds-content" id="main">
+      {% block content %}{% endblock %}
+    </main>
   </div>
-
-  <main class="container-fluid flex-shrink-0 py-4">
-    {% block content %}{% endblock %}
-  </main>
-
-  <footer class="mt-auto oa-footer">
-    <div class="container-fluid d-flex justify-content-between small text-secondary py-2">
-      <span>{% if edit_enabled() %}Device details are editable (saved via Open-AudIT); audit data is read-only{% else %}Read-only view of Open-AudIT data{% endif %}</span>
-      {% if oa_base_url %}<a href="{{ oa_base_url }}/" target="_blank" rel="noopener">Edit in Open-AudIT</a>{% endif %}
-    </div>
-  </footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

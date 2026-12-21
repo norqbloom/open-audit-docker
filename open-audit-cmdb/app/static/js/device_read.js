@@ -1,79 +1,119 @@
-/* Device detail: show/hide section panels like Open-AudIT's device page. */
+/* Device detail: tabs, component tables and field editing ("CMDB Console" layout). */
 (function () {
   "use strict";
 
-  const initialised = new WeakSet();
+  const panelsEl = document.getElementById("device-panels");
+  const deviceId = panelsEl.dataset.deviceId;
+  const sectionTabs = JSON.parse(panelsEl.dataset.sectionTabs || "{}");
+  const tabs = [...document.querySelectorAll(".cds-tab")];
 
-  function initTables(panel) {
-    panel.querySelectorAll("table.component-table").forEach((table) => {
+  // ---- Component tables: paging and search only where there are many rows ----
+  const initialised = new WeakSet();
+  function initTables(root) {
+    root.querySelectorAll("table.js-datatable").forEach((table) => {
       if (initialised.has(table)) return;
       initialised.add(table);
       new DataTable(table, {
-        pageLength: 50,
+        pageLength: 25,
         lengthMenu: [10, 25, 50, 100, -1],
-        order: [[0, "asc"]],
+        order: [],
         autoWidth: false,
-        language: { lengthMenu: "_MENU_ entries per page" },
+        layout: { topStart: null, topEnd: "search", bottomStart: ["pageLength", "info"], bottomEnd: "paging" },
+        language: {
+          search: "",
+          searchPlaceholder: "この表を検索",
+          lengthMenu: "表示件数 _MENU_",
+          info: "_START_〜_END_ 件 / _TOTAL_ 件",
+          infoEmpty: "0 件",
+          infoFiltered: "（全 _MAX_ 件から絞り込み）",
+          zeroRecords: "該当する行はありません。",
+          paginate: { first: "«", previous: "‹", next: "›", last: "»" },
+          lengthLabels: { "-1": "すべて" },
+        },
       });
     });
   }
 
-  function panelFor(key) {
-    return document.getElementById(`panel-${key}`);
-  }
-
-  function showPanel(key, scroll) {
-    const panel = panelFor(key);
-    if (!panel) return;
-    panel.classList.remove("d-none");
+  // ---- Tabs ----
+  function showTab(key, focus) {
+    const tab = tabs.find((t) => t.dataset.tab === key && !t.disabled);
+    if (!tab) return false;
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
     initTables(panel);
-    if (scroll) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (focus) tab.focus();
+    return true;
   }
 
-  function togglePanel(key) {
-    const panel = panelFor(key);
-    if (!panel) return;
-    if (panel.classList.contains("d-none")) {
-      showPanel(key, true);
-      history.replaceState(null, "", `#${key}`);
-    } else {
-      panel.classList.add("d-none");
-    }
-  }
-
-  document.querySelectorAll(".section-toggle").forEach((link) => {
+  tabs.forEach((tab, i) => {
+    tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+    tab.addEventListener("click", () => {
+      showTab(tab.dataset.tab);
+      history.replaceState(null, "", `#${tab.dataset.tab}`);
+    });
+    tab.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const enabled = tabs.filter((t) => !t.disabled);
+      const idx = enabled.indexOf(tab);
+      const next = enabled[(idx + (e.key === "ArrowRight" ? 1 : enabled.length - 1)) % enabled.length];
+      showTab(next.dataset.tab, true);
+    });
+  });
+  document.querySelectorAll(".tab-link").forEach((link) => {
     link.addEventListener("click", (e) => {
       e.preventDefault();
-      togglePanel(link.dataset.section);
+      showTab(link.dataset.tab, true);
+      history.replaceState(null, "", `#${link.dataset.tab}`);
+      window.scrollTo({ top: 0 });
     });
   });
 
-  document.querySelectorAll(".panel-close").forEach((btn) => {
-    btn.addEventListener("click", () => panelFor(btn.dataset.section).classList.add("d-none"));
-  });
-
-  // Open the section named in the URL hash (e.g. /devices/12#disk) and expand its menu group.
-  const hashKey = decodeURIComponent(window.location.hash.replace(/^#/, ""));
-  if (hashKey && panelFor(hashKey)) {
-    showPanel(hashKey, true);
-    const link = document.querySelector(`.section-toggle[data-section="${CSS.escape(hashKey)}"]`);
-    const group = link && link.closest(".accordion-collapse");
-    if (group && !group.classList.contains("show")) {
-      bootstrap.Collapse.getOrCreateInstance(group).show();
-    }
+  // #hardware opens a tab; #disk (an old section link) opens its tab and scrolls to it.
+  const hash = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+  if (hash && !showTab(hash) && sectionTabs[hash]) {
+    showTab(sectionTabs[hash]);
+    const target = document.getElementById(`section-${hash}`);
+    if (target) target.scrollIntoView({ block: "start" });
   }
-  showPanel("summary", false);
+  initTables(document.querySelector(".cds-tabpanel:not([hidden])"));
 
-  // ---- Field editing (standard device attributes and custom fields) ----
-  const deviceId = document.getElementById("device-panels").dataset.deviceId;
+  // ---- Edit mode: shows every field's pencil button ----
+  const editModeBtn = document.getElementById("edit-mode");
+  if (editModeBtn) {
+    editModeBtn.addEventListener("click", () => {
+      const on = !document.body.classList.contains("cds-edit-mode");
+      document.body.classList.toggle("cds-edit-mode", on);
+      editModeBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      editModeBtn.textContent = on ? "編集を終了" : "編集";
+    });
+  }
+
+  // ---- Field editing ----
+  function displayHtml(box, value, input) {
+    if (value === "" || value === null || value === undefined) {
+      const unset = box.dataset.unset;
+      return unset ? `<span class="cds-unset">${cmdb.escapeHtml(unset)}</span>` : '<span class="cds-muted">—</span>';
+    }
+    let shown = value;
+    if (input.tagName === "SELECT") {
+      const opt = [...input.options].find((o) => o.value === value);
+      if (opt) shown = opt.textContent;
+    }
+    return box.dataset.mono ? cmdb.mono(shown) : cmdb.escapeHtml(shown);
+  }
 
   function setEditing(box, editing) {
     const input = box.querySelector(".field-input");
-    input.disabled = !editing;
-    box.querySelector(".field-edit").classList.toggle("d-none", editing);
-    box.querySelector(".field-save").classList.toggle("d-none", !editing);
-    box.querySelector(".field-cancel").classList.toggle("d-none", !editing);
-    box.querySelector(".field-error").textContent = "";
+    box.querySelector(".field-display").classList.toggle("d-none", editing);
+    box.querySelector(".field-editor").classList.toggle("d-none", !editing);
+    box.querySelector(".field-actions").classList.toggle("d-none", editing);
+    const error = box.parentElement.querySelector(".field-error");
+    error.textContent = "";
     input.classList.remove("is-invalid");
     if (editing) input.focus();
   }
@@ -93,15 +133,17 @@
       });
       box.dataset.original = result.value;
       input.value = result.value;
+      box.querySelector(".field-display").innerHTML = displayHtml(box, result.value, input);
       setEditing(box, false);
-      cmdb.toast(`${box.querySelector("label").textContent} を更新しました。`);
+      const label = box.closest("tr").querySelector("th").textContent.trim();
+      cmdb.toast(`${label} を更新しました。`);
       if (result.reload) {
-        // Name, organisation and location also appear elsewhere on the page.
+        // The value also appears in the page header, the tiles or the notification.
         setTimeout(() => window.location.reload(), 600);
       }
     } catch (err) {
       input.classList.add("is-invalid");
-      box.querySelector(".field-error").textContent = err.message;
+      box.parentElement.querySelector(".field-error").textContent = err.message;
       cmdb.toast(`更新できませんでした: ${err.message}`, "error");
     } finally {
       saveBtn.disabled = false;
@@ -110,19 +152,20 @@
 
   document.querySelectorAll(".oa-editable").forEach((box) => {
     const input = box.querySelector(".field-input");
-    box.querySelector(".field-edit").addEventListener("click", () => setEditing(box, true));
-    box.querySelector(".field-cancel").addEventListener("click", () => {
+    const cancel = () => {
       input.value = box.dataset.original;
       setEditing(box, false);
-    });
+      box.querySelector(".field-edit").focus();
+    };
+    box.querySelector(".field-edit").addEventListener("click", () => setEditing(box, true));
+    box.querySelector(".field-cancel").addEventListener("click", cancel);
     box.querySelector(".field-save").addEventListener("click", () => save(box));
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
         save(box);
       } else if (e.key === "Escape") {
-        input.value = box.dataset.original;
-        setEditing(box, false);
+        cancel();
       }
     });
   });

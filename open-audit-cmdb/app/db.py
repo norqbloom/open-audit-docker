@@ -274,7 +274,19 @@ def facets() -> dict:
             "LEFT JOIN devices d ON d.org_id = o.id GROUP BY o.id, o.name ORDER BY o.name"
         )
         orgs = cur.fetchall()
-    return {"os_families": os_families, "types": types, "orgs": orgs}
+        result = {"os_families": os_families, "types": types, "orgs": orgs}
+        for key, column in (("statuses", "status"), ("environments", "environment")):
+            cur.execute(
+                f"SELECT {column} AS value, COUNT(*) AS n FROM devices "
+                f"WHERE {column} IS NOT NULL AND {column} != '' GROUP BY {column} ORDER BY {column}"
+            )
+            result[key] = cur.fetchall()
+        cur.execute(
+            "SELECT l.id, l.name, COUNT(d.id) AS n FROM locations l "
+            "LEFT JOIN devices d ON d.location_id = l.id GROUP BY l.id, l.name ORDER BY l.name"
+        )
+        result["locations"] = cur.fetchall()
+    return result
 
 
 # ---------------------------------------------------------------------------

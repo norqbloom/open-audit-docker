@@ -6,10 +6,7 @@
   const STORAGE_KEY = "cmdb.devices.columns.v1";
   const LENGTH_KEY = "cmdb.devices.pageLength";
 
-  const escapeHtml = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (ch) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[ch]);
+  const escapeHtml = cmdb.escapeHtml;
 
   function loadVisibility() {
     try {
@@ -26,7 +23,12 @@
   const renderers = {
     icon: (value) =>
       `<img class="oa-table-icon" src="${escapeHtml(config.assetBase)}/device_images/${encodeURIComponent(value || "unknown")}.svg" alt="" onerror="this.style.visibility='hidden'">`,
-    name: (value, row) => `<a href="/devices/${encodeURIComponent(row.id)}">${escapeHtml(value)}</a>`,
+    name: (value, row) => `<a href="/devices/${encodeURIComponent(row.id)}">${escapeHtml(value || "(no name)")}</a>`,
+    status: (value) => cmdb.statusIndicator(value),
+    environment: (value) => cmdb.environmentTag(value),
+    ip: (value) => cmdb.mono(value),
+    dns_fqdn: (value) => cmdb.mono(value),
+    serial: (value) => cmdb.mono(value),
   };
 
   // Rows selected for bulk edit (kept across pages and redraws).
@@ -37,26 +39,16 @@
     name: "select",
     orderable: false,
     searchable: false,
-    className: "text-center oa-select-cell",
+    className: "cds-select-cell",
     render: (_, type, row) =>
       type === "display"
         ? `<input class="form-check-input row-select" type="checkbox" value="${escapeHtml(row.id)}"` +
-          `${selected.has(String(row.id)) ? " checked" : ""} aria-label="Select ${escapeHtml(row.name)}">`
+          `${selected.has(String(row.id)) ? " checked" : ""} aria-label="${escapeHtml(row.name)} を選択">`
         : "",
   };
 
   const columns = [
     ...(config.canEdit ? [selectColumn] : []),
-    {
-      data: null,
-      name: "view",
-      orderable: false,
-      searchable: false,
-      className: "text-center",
-      render: (_, __, row) =>
-        `<a class="btn btn-sm btn-oa-view" href="/devices/${encodeURIComponent(row.id)}" title="View" aria-label="View">` +
-        `<svg class="oa-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a>`,
-    },
     ...config.columns.map((col) => ({
       data: col.key,
       name: col.key,
@@ -67,13 +59,13 @@
       className: col.key === "icon" ? "text-center" : "",
       render: (value, type, row) => {
         if (type !== "display") return value;
-        return renderers[col.key] ? renderers[col.key](value, row) : escapeHtml(value);
+        return renderers[col.key] ? renderers[col.key](value, row) : cmdb.text(value);
       },
     })),
   ];
 
   let lastParams = null;
-  const firstDataIndex = config.canEdit ? 2 : 1;
+  const firstDataIndex = config.canEdit ? 1 : 0;
   const nameIndex = firstDataIndex + config.columns.findIndex((c) => c.key === "name");
 
   const table = new DataTable("#devices-table", {
@@ -110,11 +102,43 @@
       },
     },
     columns,
-    language: {
-      lengthMenu: "_MENU_ entries per page",
-      emptyTable: "No devices match the current filters.",
-      zeroRecords: "No devices match the current filters.",
+    // Search box lives in the table toolbar; DataTables only draws the table and the pagination.
+    layout: { topStart: null, topEnd: null, bottomStart: ["pageLength", "info"], bottomEnd: "paging" },
+    createdRow: (row, data) => {
+      if (selected.has(String(data.id))) row.classList.add("is-selected");
     },
+    language: {
+      lengthMenu: "表示件数 _MENU_",
+      info: "_START_〜_END_ 件 / _TOTAL_ 件",
+      infoEmpty: "0 件",
+      infoFiltered: "（全 _MAX_ 件から絞り込み）",
+      processing: "読み込み中…",
+      emptyTable: "条件に合うデバイスはありません。",
+      zeroRecords: "条件に合うデバイスはありません。",
+      paginate: { first: "«", previous: "‹", next: "›", last: "»" },
+      aria: { paginate: { first: "最初のページ", previous: "前のページ", next: "次のページ", last: "最後のページ" } },
+    },
+  });
+
+  // Toolbar: device count and the search box.
+  const countEl = document.getElementById("table-count");
+  table.on("draw.dt", () => {
+    const info = table.page.info();
+    countEl.textContent = `${info.recordsDisplay} 件`;
+  });
+  const searchBox = document.getElementById("table-search");
+  let searchTimer = null;
+  searchBox.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => table.search(searchBox.value).draw(), 350);
+  });
+
+  // Filter dropdowns apply on change.
+  document.querySelectorAll(".filter-select").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      [...sel.form.elements].forEach((el) => { if (el.name && !el.value) el.disabled = true; });
+      sel.form.submit();
+    });
   });
 
   table.on("length.dt", (_, __, len) => localStorage.setItem(LENGTH_KEY, len));
@@ -178,9 +202,15 @@
     const applyBtn = document.getElementById("bulk-apply");
     const errorEl = document.getElementById("bulk-error");
 
+    const toolbar = document.getElementById("table-toolbar");
+    const batchBar = document.getElementById("batch-bar");
     function refreshSelectionUi() {
-      bulkBtn.disabled = selected.size === 0;
-      bulkBtn.querySelector(".bulk-count").textContent = selected.size ? `\u00a0(${selected.size})` : "";
+      batchBar.classList.toggle("d-none", selected.size === 0);
+      toolbar.classList.toggle("d-none", selected.size > 0);
+      document.getElementById("batch-count").textContent = `${selected.size} 件選択中`;
+      document.querySelectorAll("#devices-table tbody .row-select").forEach((b) => {
+        b.closest("tr").classList.toggle("is-selected", b.checked);
+      });
       const boxes = [...document.querySelectorAll("#devices-table tbody .row-select")];
       selectAll.checked = boxes.length > 0 && boxes.every((b) => b.checked);
       selectAll.indeterminate = !selectAll.checked && boxes.some((b) => b.checked);
@@ -215,7 +245,7 @@
       let input;
       if (field && field.kind === "select") {
         input = document.createElement("select");
-        input.className = "form-select";
+        input.className = "cds-field";
         const choices = field.options.map(([v, label]) => [v, label]);
         if (field.custom) choices.unshift(["", "(none / clear)"]);
         choices.forEach(([v, label]) => {
@@ -226,7 +256,7 @@
         });
       } else {
         input = document.createElement("input");
-        input.className = "form-control";
+        input.className = "cds-field";
         if (field && field.kind === "int") {
           input.type = "number";
           input.min = "0";

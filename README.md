@@ -1,6 +1,6 @@
 # Open-AudIT Docker Environment (with CMDB Web UI)
 
-Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + Bootstrap 5.3 + DataTables）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
+Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + デザインシステム「CMDB Console」（IBM Carbon v11 ベース）+ DataTables）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
 
 `.env` によるドメイン・アクセス制御の一元管理、Let's Encrypt によるマルチドメイン HTTPS 化、日次バックアップ、および Rocky Linux 対応済みの監査スクリプト（GUI ダウンロード連携）を備えています。
 
@@ -14,7 +14,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
 * **独自 CMDB Web UI（`open-audit-cmdb`）の同梱:**
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS`（および任意の `CMDB_ENABLE_BASIC_AUTH`）で個別にアクセス制御できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
-  * 画面構成は Open-AudIT 標準 GUI に合わせています（Bootstrap 5.3 / DataTables / Lucide アイコン、CDN 不使用で同梱）。
+  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
@@ -54,7 +54,8 @@ open-audit-docker/
 │       ├── main.py                 # ルーティング（一覧・詳細・DataTables API・CSV 出力）
 │       ├── db.py                   # MariaDB Read-Only 接続・検索/詳細取得クエリ
 │       ├── sections.py             # デバイス詳細のセクション定義（標準 GUI と同じ構成・列）
-│       ├── views.py                # 詳細画面の表示データ組み立て
+│       ├── views.py                # 詳細画面の表示データ組み立て（タブ・タイル・通知）
+│       ├── ui.py                   # 状態表示・タグの部品（デザインシステム）
 │       ├── oa_api.py               # Open-AudIT JSON API クライアント（デバイス情報の更新）
 │       ├── edits.py                # デバイス情報・カスタムフィールド編集の入力チェック・一括更新
 │       ├── templates/              # Jinja2 テンプレート（base / devices_list / device_read）
@@ -68,7 +69,7 @@ open-audit-docker/
 | サービス名 | コンテナ名 | 役割 |
 |---|---|---|
 | `open-audit` | `open-audit-web` | Open-AudIT 6.0.4 本体（Apache / PHP）＋ CMDB リバースプロキシ |
-| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / Bootstrap 5.3 / DataTables、ホストネットワークで `127.0.0.1:8000` のみ待ち受け） |
+| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / CMDB Console デザイン / DataTables、ホストネットワークで `127.0.0.1:8000` のみ待ち受け） |
 | `db` | `open-audit-db` | MariaDB 11.4（`127.0.0.1:3306`） |
 | `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 |
 | `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ |
@@ -81,7 +82,8 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 | 項目 | 内容 |
 | --- | --- |
-| 技術 | FastAPI + Jinja2、Bootstrap 5.3 / jQuery / DataTables 2 / Inter フォント / Lucide アイコン（すべて `app/static/vendor/` に同梱、CDN 不使用） |
+| 技術 | FastAPI + Jinja2、jQuery / DataTables 2 / Bootstrap 5.3（グリッド・ドロップダウン・モーダル・トーストの部品として利用）/ IBM Plex Sans JP・Plex Mono フォント / Lucide アイコン（すべて `app/static/vendor/` に同梱、CDN 不使用） |
+| デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース）。トークン（色・文字・余白・サイズ）は `app/static/css/cmdb.css` の CSS 変数 `--cds-*`、状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js` |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
 | 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`CMDB_ALLOWED_IPS`・任意の Basic 認証） |
@@ -91,14 +93,20 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 ### 画面
 
+共通の骨格（UI シェル）：黒いヘッダー帯（48px）、左に幅 256px のサイドナビ（デバイス / Open-AudIT を開く）、本文は背景 `#f4f4f4` の上に白いタイルを並べる。角丸なし、枠線ではなく面の色の違いで区切る。書体は IBM Plex Sans JP、IP・ホスト名・FQDN・シリアル・MAC・UUID は IBM Plex Mono。画面幅 767px 以下ではサイドナビが本文の上に移る。
+
 * **デバイス一覧（`/devices`）**
-  * 左：Operating Systems / Types / Organisations（件数付き）とカスタムフィールドの絞り込み（list 型は選択、それ以外は部分一致）。
-  * 右：DataTables のサーバーサイド処理（`/api/devices`）。全体検索、列ごとの検索、ソート、ページング、表示列の選択（Columns）、CSV 出力（`/devices/export.csv`、Excel 向け BOM 付き UTF-8）。
-  * 絞り込みは URL のクエリ（`os_family=`, `type=`, `org_id=`, `cf_<id>=` など）で表し、ブックマーク可能。
-  * 編集が有効なときは先頭にチェックボックス列と「Bulk Edit」ボタンが付く。
+  * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。選ぶとすぐ反映。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件はチップで表示し、× で外せる。
+  * 表：DataTables のサーバーサイド処理（`/api/devices`）。表の上の帯に件数・検索欄・「表の設定」（表示する列の選択）・「CSV で書き出す」（`/devices/export.csv`、Excel 向け BOM 付き UTF-8）。列ごとの検索行、ソート、表の下に表示件数・件数・ページ送り。
+  * 状態はアイコン＋文字（Production＝✓ 稼働中、Maintenance / Retired / Unallocated＝⊖、Deleted / Lost＝×）。環境は「本番」が青タグ、それ以外は灰色タグ。
+  * 絞り込みは URL のクエリ（`os_family=`, `type=`, `status=`, `org_id=`, `cf_<id>=` など）で表し、ブックマーク可能。
+  * 編集が有効なときは先頭にチェックボックス列が付く。行を選ぶと表の上の帯が青い一括操作バー（「n 件選択中」・項目を一括編集・キャンセル）に切り替わる。
 * **デバイス詳細（`/devices/{id}`）**
-  * Open-AudIT 標準のデバイス画面と同じ配置。左の Summary / Hardware / Software / Settings アコーディオンからセクション（約 60）を開閉。URL の `#<section>` で直接開ける。
-  * 定義は `app/sections.py`。部品テーブルは `current = 'y'` の行のみ。ログ系は最新 1000 行まで。認証情報は名前・種類・説明のみ表示（中身は読まない）。
+  * 上から：パンくず → 名前と状態・環境・クラスのタグ → 操作ボタン（「Open-AudIT で開く」、編集が有効なら「編集」）→ Owner または Maintenance Expires が空なら警告の通知 → 重要な属性のタイル 6 つ（IP / OS / メーカー・モデル / CPU・メモリ / 組織・場所 / 最終監査）→ タブ。
+  * タブ：「概要」（左に Summary・Details・IP Addresses・Location・Purchase・Windows・SNMP・Cloud・Cellular・FirstWave、右に Fields・最近の変更（Edit Log の新しい 5 件）・Applications・Cluster・Credentials・Attachments・Images）、「ハードウェア」「ソフトウェア」「設定」（その分類のうちデータのあるセクションを 2 列で表示、タブの数字はセクション数）、「変更履歴」（Edit Log・Change Log・Audit Log・Discovery Log、数字は行数の合計）。
+  * 各セクションは白いタイル。項目と値のセクションは「項目名（太字）／値」の表、部品のセクションは灰色の見出し行の表。11 行以上ある表にはページ送りと検索欄が付く。空の値は「—」、Owner と Maintenance Expires が空なら赤字で「未設定」。
+  * URL の `#hardware` などでタブを、`#disk` などのセクション名でそのセクションを含むタブを直接開ける。
+  * 定義は `app/sections.py`（セクション）と `app/views.py`（タブへの割り当て・タイル）。部品テーブルは `current = 'y'` の行のみ。ログ系は最新 1000 行まで。認証情報は名前・種類・説明のみ表示（中身は読まない）。
 
 ### 編集できる項目
 
@@ -119,14 +127,14 @@ Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目�
 ### 編集の仕様
 
 * **操作**
-  * 詳細画面：鉛筆 → 変更 → ✓（または Enter）で保存、×（または Esc）で取り消し。Name / Organisation / Location を保存するとページを再読み込み。
-  * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→「Bulk Edit」→ 項目と値を選んで Apply（確認ダイアログあり）。一度に最大 500 台。
+  * 詳細画面：行にカーソルを合わせると出る鉛筆（「編集」ボタンを押すと全項目に常に表示）→ 変更 →「保存」（または Enter）、「キャンセル」（または Esc）で取り消し。見出し・タイル・通知に出る項目（Name / Organisation / Location / Status / Environment / Class / Owner / Maintenance Expires / IP / Manufacturer / Model / OS Name）を保存するとページを再読み込み。
+  * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→ 青い帯の「項目を一括編集」→ 項目と値を選んで「変更を保存」（確認ダイアログあり）。一度に最大 500 台。
   * 一括編集では値が既に同じデバイスは書き込まない（Edit Log を汚さない）。結果は「更新 / 変更なし / 失敗」の台数で表示。
   * 一括編集で選べない項目（1 台ごとに異なるはずのもの）：Name、IP、Serial、Hostname、DNS Hostname、FQDN、DNS FQDN、Service Number、Serial IMEI、Serial SIM、Unlock PIN、NMIS Name、OMK UUID、Asset Number、Asset Tag、Switch Port、Patch Panel Port。
 * **選択肢**
   * Status / Type / Environment / Class：Open-AudIT の Attributes（`attributes` テーブル）。
   * Organisation：`OA_API_USER` の Orgs とその配下の組織のみ。Location：それらの組織と Default Organisation に属するロケーション。Open-AudIT の API は存在しない組織 ID でも受け付けてしまい、範囲外の組織へ移すと API から操作できなくなるため、CMDB 側で制限しています。
-  * 選択肢と項目定義は 60 秒キャッシュ。現在値が選択肢にない場合は「(not in list)」として表示。
+  * 選択肢と項目定義は 60 秒キャッシュ。現在値が選択肢にない場合は「（選択肢にない値）」として表示。
   * FirstWave の Group / Role などは標準画面では NMIS 連携から選ぶが、CMDB では自由入力。
 * **入力チェック（`app/edits.py`）**
   * 日付：`YYYY-MM-DD`。空欄は Open-AudIT の「日付なし」値 `2000-01-01` として保存（カスタムフィールドは空文字）。
@@ -255,7 +263,7 @@ CMDB からデバイス情報を編集する場合は、Open-AudIT に専用ア�
 docker compose up -d --force-recreate open-audit-cmdb
 ```
 
-CMDB の画面フッターが「Device details are editable ...」になり、デバイス詳細の各項目に編集ボタン、一覧に「Bulk Edit」ボタンが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
+CMDB のヘッダー帯右端が「編集できます（Open-AudIT 経由で保存）」になり、デバイス詳細に「編集」ボタン、一覧に行選択のチェックボックスが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
 
 ## 監査スクリプトの運用方法（GUI 連携）
 
