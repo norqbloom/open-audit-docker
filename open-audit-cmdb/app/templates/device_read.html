@@ -1,177 +1,191 @@
 {% extends "base.html" %}
+{% import "_cds.html" as cds %}
 {% block title %}{{ device.name }}{% endblock %}
 
 {% block content %}
 {% macro empty_value(item) -%}
-{%- if item.unset_label %}<span class="cds-unset">{{ item.unset_label }}</span>{% else %}<span class="cds-muted">—</span>{% endif -%}
+{%- if item.unset_label %}<span class="cmdb-unset">{{ item.unset_label }}</span>{% else %}<span class="cmdb-muted">—</span>{% endif -%}
 {%- endmacro %}
 
 {% macro display(item) -%}
 {%- if item.status %}{{ status_indicator(item.value) }}
 {%- elif item.value in (None, '') %}{{ empty_value(item) }}
-{%- elif item.mono %}<span class="cds-mono">{{ item.value }}</span>
+{%- elif item.mono %}<span class="cmdb-mono">{{ item.value }}</span>
 {%- else %}{{ item.value }}{% endif -%}
 {%- endmacro %}
 
 {% macro attr_tile(p) -%}
-<section class="cds-tile" id="section-{{ p.key }}">
-  <h2 class="cds-heading-03 cds-tile__title">{{ p.title }}</h2>
+<section class="cds--tile cmdb-tile" id="section-{{ p.key }}" aria-labelledby="title-{{ p.key }}">
+  <h2 class="cmdb-tile__title" id="title-{{ p.key }}">{{ p.title }}</h2>
   {% if p["items"] %}
-  <table class="cds-attr">
-    <tbody>
+  <div class="cds--structured-list cmdb-attrs" role="table" aria-labelledby="title-{{ p.key }}">
+    <div class="cds--structured-list-tbody" role="rowgroup">
       {% for f in p["items"] %}
-      <tr>
-        <th scope="row">{{ f.label }}</th>
-        <td>
+      <div class="cds--structured-list-row" role="row">
+        <div class="cds--structured-list-td cmdb-attrs__label" role="rowheader">{{ f.label }}</div>
+        <div class="cds--structured-list-td" role="cell">
           {% if f.edit %}
           {% set e = f.edit %}
-          <div class="cds-attr__value oa-editable" data-field="{{ e.key }}" data-original="{{ e.value }}"
+          <div class="cmdb-attr oa-editable" data-field="{{ e.key }}" data-original="{{ e.value }}"
                data-kind="{{ e.kind }}" data-unset="{{ f.unset_label }}" data-mono="{{ 'true' if f.mono else '' }}">
             <span class="field-display">{{ display(f) }}</span>
-            <div class="field-editor d-none">
+            <div class="field-editor cmdb-hidden">
               {% if e.kind == 'select' %}
               {% set values = e.options|map('first')|list %}
-              <select class="cds-field cds-field--sm field-input" aria-label="{{ f.label }}">
-                {% if e.key.startswith('cf_') %}<option value="">(なし)</option>{% endif %}
-                {% for opt_value, opt_label in e.options %}
-                <option value="{{ opt_value }}"{% if opt_value == e.value %} selected{% endif %}>{{ opt_label }}</option>
-                {% endfor %}
-                {% if e.value not in values and (e.value or not e.key.startswith('cf_')) %}
-                <option value="{{ e.value }}" selected>{{ f.value or e.value or '(なし)' }}（選択肢にない値）</option>
-                {% endif %}
-              </select>
+              <div class="cds--form-item"><div class="cds--select"><div class="cds--select-input__wrapper">
+                <select class="cds--select-input field-input" aria-label="{{ f.label }}">
+                  {% if e.key.startswith('cf_') %}<option value="">(なし)</option>{% endif %}
+                  {% for opt_value, opt_label in e.options %}
+                  <option value="{{ opt_value }}"{% if opt_value == e.value %} selected{% endif %}>{{ opt_label }}</option>
+                  {% endfor %}
+                  {% if e.value not in values and (e.value or not e.key.startswith('cf_')) %}
+                  <option value="{{ e.value }}" selected>{{ f.value or e.value or '(なし)' }}（選択肢にない値）</option>
+                  {% endif %}
+                </select>
+                {{ icon('chevron--down', 'cds--select__arrow') }}
+              </div></div></div>
               {% else %}
-              <input type="{{ 'date' if e.kind == 'date' else ('number' if e.kind == 'int' else 'text') }}"
-                     class="cds-field cds-field--sm field-input" value="{{ e.value }}" aria-label="{{ f.label }}"
-                     {% if e.kind == 'int' %}min="0" step="1"{% else %}maxlength="{{ e.max_len }}"{% endif %}>
+              <div class="cds--form-item"><div class="cds--text-input__field-wrapper">
+                <input type="{{ 'date' if e.kind == 'date' else ('number' if e.kind == 'int' else 'text') }}"
+                       class="cds--text-input field-input" value="{{ e.value }}" aria-label="{{ f.label }}"
+                       {% if e.kind == 'int' %}min="0" step="1"{% else %}maxlength="{{ e.max_len }}"{% endif %}>
+              </div></div>
               {% endif %}
-              <button type="button" class="cds-btn cds-btn--tertiary cds-btn--sm field-save">保存</button>
-              <button type="button" class="cds-btn cds-btn--ghost cds-btn--sm field-cancel">キャンセル</button>
+              <button type="button" class="cds--btn cds--btn--tertiary cds--btn--md field-save">保存</button>
+              <button type="button" class="cds--btn cds--btn--ghost cds--btn--md field-cancel">キャンセル</button>
             </div>
             <div class="field-actions">
-              {% if f.link %}<a class="cds-btn cds-btn--ghost cds-btn--icon field-link" href="{{ f.link }}" title="同じ {{ f.label }} のデバイス" aria-label="同じ {{ f.label }} のデバイス">{{ icon('link') }}</a>{% endif %}
-              <button type="button" class="cds-btn cds-btn--ghost cds-btn--icon field-edit" title="{{ f.label }} を編集" aria-label="{{ f.label }} を編集">{{ icon('pencil') }}</button>
+              {% if f.link %}<a class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only" href="{{ f.link }}" title="同じ {{ f.label }} のデバイス" aria-label="同じ {{ f.label }} のデバイス">{{ icon('link', 'cds--btn__icon') }}</a>{% endif %}
+              <button type="button" class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only field-edit" title="{{ f.label }} を編集" aria-label="{{ f.label }} を編集">{{ icon('edit', 'cds--btn__icon') }}</button>
             </div>
           </div>
-          <div class="field-error" role="alert"></div>
+          <div class="cmdb-field-error field-error" role="alert"></div>
           {% else %}
-          <div class="cds-attr__value">
+          <div class="cmdb-attr">
             <span class="field-display">{{ display(f) }}</span>
-            {% if f.link %}<div class="field-actions"><a class="cds-btn cds-btn--ghost cds-btn--icon" href="{{ f.link }}" title="同じ {{ f.label }} のデバイス" aria-label="同じ {{ f.label }} のデバイス">{{ icon('link') }}</a></div>{% endif %}
+            {% if f.link %}<div class="field-actions"><a class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only" href="{{ f.link }}" title="同じ {{ f.label }} のデバイス" aria-label="同じ {{ f.label }} のデバイス">{{ icon('link', 'cds--btn__icon') }}</a></div>{% endif %}
           </div>
           {% endif %}
-        </td>
-      </tr>
+        </div>
+      </div>
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
+  </div>
   {% else %}
-  <p class="cds-tile__empty">データなし</p>
+  <p class="cmdb-tile__empty">データなし</p>
   {% endif %}
 </section>
 {%- endmacro %}
 
 {% macro table_tile(p) -%}
-<section class="cds-tile" id="section-{{ p.key }}">
-  <h2 class="cds-heading-03 cds-tile__title">{{ p.title }}{% if p.count is not none %}<span class="cds-count">{{ p.count }}</span>{% endif %}</h2>
+<section class="cds--tile cmdb-tile" id="section-{{ p.key }}" aria-labelledby="title-{{ p.key }}">
+  <h2 class="cmdb-tile__title" id="title-{{ p.key }}">{{ p.title }}{% if p.count is not none %}<span class="cmdb-tile__count">{{ p.count }}</span>{% endif %}</h2>
   {% if p.rows %}
-  <div class="cds-table-wrap">
-    <table class="cds-table component-table w-100{% if p.rows|length > 10 %} js-datatable{% endif %}">
-      <thead><tr>{% for h in p.headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
-      <tbody>
-        {% for row in p.rows %}
-        <tr>{% for cell in row %}<td>{% if cell in (None, '') %}<span class="cds-muted">—</span>{% elif p.mono[loop.index0] %}<span class="cds-mono">{{ cell }}</span>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="cmdb-table-container" data-table-for="{{ p.key }}">
+    <div class="cds--data-table-content cmdb-table-scroll">
+      <table class="cds--data-table cds--data-table--md cmdb-table component-table{% if p.rows|length > 10 %} js-datatable{% endif %}" aria-labelledby="title-{{ p.key }}">
+        <thead><tr>{% for h in p.headers %}<th scope="col"><span class="cds--table-header-label">{{ h }}</span></th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in p.rows %}
+          <tr>{% for cell in row %}<td>{% if cell in (None, '') %}<span class="cmdb-muted">—</span>{% elif p.mono[loop.index0] %}<span class="cmdb-mono">{{ cell }}</span>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
   {% else %}
-  <p class="cds-tile__empty">データなし</p>
+  <p class="cmdb-tile__empty">データなし</p>
   {% endif %}
 </section>
 {%- endmacro %}
 
 {% macro tile(p) -%}{% if p.kind == 'form' %}{{ attr_tile(p) }}{% else %}{{ table_tile(p) }}{% endif %}{%- endmacro %}
 
-<div>
-  <div class="cds-breadcrumb"><a href="/devices">デバイス</a> / {{ device.org_name or '—' }}</div>
-  <div class="cds-page-title-row">
-    <h1 class="cds-heading-04">{{ device.name }}</h1>
-    <div class="d-flex flex-wrap gap-2">
-      {{ status_tag(device.status) }}{{ environment_tag(device.environment) }}{{ cds_tag('gray', device['class']) }}
-    </div>
-    <div class="cds-page-actions">
-      {% if oa_base_url %}<a class="cds-btn cds-btn--tertiary" href="{{ oa_base_url }}/index.php/devices/{{ device.id }}" target="_blank" rel="noopener">Open-AudIT で開く</a>{% endif %}
-      {% if can_edit %}<button type="button" class="cds-btn cds-btn--primary" id="edit-mode" aria-pressed="false">編集</button>{% endif %}
+<div class="cmdb-page-header">
+  {{ cds.breadcrumb([('デバイス', '/devices'), (device.org_name or '—', None)]) }}
+  <div class="cmdb-page-header__row">
+    <h1 class="cmdb-page-header__title">{{ device.name }}</h1>
+    <div class="cmdb-page-header__tags">{{ status_tag(device.status) }}{{ environment_tag(device.environment) }}{{ cds_tag('gray', device['class']) }}</div>
+    <div class="cmdb-page-header__actions">
+      {% if oa_base_url %}<a class="cds--btn cds--btn--tertiary" href="{{ oa_base_url }}/index.php/devices/{{ device.id }}" target="_blank" rel="noopener">Open-AudIT で開く {{ icon('launch', 'cds--btn__icon') }}</a>{% endif %}
+      {% if can_edit %}<button type="button" class="cds--btn cds--btn--primary" id="edit-mode" aria-pressed="false">編集 {{ icon('edit', 'cds--btn__icon') }}</button>{% endif %}
     </div>
   </div>
 </div>
 
 {% if missing %}
-<div class="cds-notification" role="status">
-  {{ cds_icon('warning') }}
-  <div><strong>台帳の項目が未設定です。</strong> {{ missing|join('、') }} を入力してください。</div>
-</div>
+{{ cds.notification('warning', '台帳の項目が未設定です。', missing|join('、') ~ ' を入力してください。') }}
 {% endif %}
 
-<div class="cds-key-tiles">
+<div class="cmdb-key-tiles">
   {% for t in key_tiles %}
   <div>
-    <span class="cds-label-01">{{ t.label }}</span>
+    <span class="cmdb-label">{{ t.label }}</span>
     {% for line in t.lines %}
-    <div class="{% if t.mono %}cds-mono{% endif %}{% if t.second_muted and not loop.first %} cds-muted{% endif %}">{{ line or '—' }}</div>
+    <div class="{% if t.mono %}cmdb-mono{% endif %}{% if t.second_muted and not loop.first %} cmdb-muted{% endif %}">{{ line or '—' }}</div>
     {% endfor %}
   </div>
   {% endfor %}
 </div>
 
-<div class="cds-tabs" role="tablist" aria-label="デバイスの情報">
-  {% for t in tabs %}
-  <button type="button" class="cds-tab" role="tab" id="tab-{{ t.key }}" data-tab="{{ t.key }}"
-          aria-controls="tabpanel-{{ t.key }}" aria-selected="{{ 'true' if loop.first else 'false' }}"
-          {% if not t.main and not t.side %}disabled{% endif %}>{{ t.label }}{% if t.count is not none %}<span class="cds-count">{{ t.count }}</span>{% endif %}</button>
-  {% endfor %}
+<div class="cds--tabs" id="device-tabs">
+  <div class="cds--tab--list" role="tablist" aria-label="デバイスの情報">
+    {% for t in tabs %}
+    <button type="button" role="tab" id="tab-{{ t.key }}" data-tab="{{ t.key }}" aria-controls="tabpanel-{{ t.key }}"
+            aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}"
+            class="cds--tabs__nav-item cds--tabs__nav-link{% if loop.first %} cds--tabs__nav-item--selected{% endif %}{% if not t.main and not t.side %} cds--tabs__nav-item--disabled{% endif %}"
+            {% if not t.main and not t.side %}disabled{% endif %}>
+      <div class="cds--tabs__nav-item-label-wrapper"><span class="cds--tabs__nav-item-label">{{ t.label }}{% if t.count is not none %} <span class="cmdb-muted">{{ t.count }}</span>{% endif %}</span></div>
+    </button>
+    {% endfor %}
+  </div>
 </div>
 
 <div id="device-panels" data-device-id="{{ device.id }}" data-section-tabs='{{ section_tabs|tojson }}'>
   {% for t in tabs %}
-  <div class="cds-tabpanel" role="tabpanel" id="tabpanel-{{ t.key }}" aria-labelledby="tab-{{ t.key }}"{% if not loop.first %} hidden{% endif %}>
+  <div class="cmdb-tabpanel" role="tabpanel" id="tabpanel-{{ t.key }}" aria-labelledby="tab-{{ t.key }}" tabindex="0"{% if not loop.first %} hidden{% endif %}>
     {% if t.key == 'overview' %}
-    <div class="cds-columns">
-      <div class="cds-main-col cds-stack">{% for p in t.main %}{{ tile(p) }}{% endfor %}</div>
-      <div class="cds-side-col cds-stack">
+    <div class="cmdb-columns">
+      <div class="cmdb-main-col cmdb-stack">{% for p in t.main %}{{ tile(p) }}{% endfor %}</div>
+      <div class="cmdb-side-col cmdb-stack">
         {% for p in t.side if p.key == 'fields' %}{{ tile(p) }}{% endfor %}
-        <section class="cds-tile">
-          <h2 class="cds-heading-03 cds-tile__title">最近の変更</h2>
+        <section class="cds--tile cmdb-tile" aria-labelledby="title-recent">
+          <h2 class="cmdb-tile__title" id="title-recent">最近の変更</h2>
           {% if recent_changes %}
-          <ul class="list-unstyled m-0">
+          <ul class="cds--structured-list cmdb-attrs cmdb-recent">
             {% for c in recent_changes %}
-            <li class="px-3 py-2 border-bottom">
+            <li class="cds--structured-list-row"><div class="cds--structured-list-td">
               <div><strong>{{ c.column }}</strong>：{{ c.previous or '（空）' }} → {{ c.value or '（空）' }}</div>
-              <div class="cds-label-01">{{ c.when }}、{{ c.by }}</div>
-            </li>
+              <div class="cmdb-label">{{ c.when }}、{{ c.by }}</div>
+            </div></li>
             {% endfor %}
           </ul>
-          <div class="cds-tile__footer"><a href="#history" class="tab-link" data-tab="history">変更履歴をすべて見る</a></div>
+          <div class="cmdb-tile__footer"><a href="#history" class="cds--link tab-link" data-tab="history">変更履歴をすべて見る</a></div>
           {% else %}
-          <p class="cds-tile__empty">変更はありません</p>
+          <p class="cmdb-tile__empty">変更はありません</p>
           {% endif %}
         </section>
         {% for p in t.side if p.key != 'fields' %}{{ tile(p) }}{% endfor %}
       </div>
     </div>
     {% elif t.key == 'history' %}
-    <div class="cds-stack">{% for p in t.main %}{{ tile(p) }}{% endfor %}</div>
+    <div class="cmdb-stack">{% for p in t.main %}{{ tile(p) }}{% endfor %}</div>
     {% else %}
-    <div class="cds-grid-2">
-      <div class="cds-stack">{% for p in t.main %}{% if loop.index0 is even %}{{ tile(p) }}{% endif %}{% endfor %}</div>
-      <div class="cds-stack">{% for p in t.main %}{% if loop.index0 is odd %}{{ tile(p) }}{% endif %}{% endfor %}</div>
+    <div class="cmdb-grid-2">
+      <div class="cmdb-stack">{% for p in t.main %}{% if loop.index0 is even %}{{ tile(p) }}{% endif %}{% endfor %}</div>
+      <div class="cmdb-stack">{% for p in t.main %}{% if loop.index0 is odd %}{{ tile(p) }}{% endif %}{% endfor %}</div>
     </div>
     {% endif %}
   </div>
   {% endfor %}
 </div>
 {% include "_toast.html" %}
+<template id="icon-chevron-left">{{ icon('chevron--left', 'cds--btn__icon') }}</template>
+<template id="icon-chevron-right">{{ icon('chevron--right', 'cds--btn__icon') }}</template>
+<template id="icon-chevron-down">{{ icon('chevron--down', 'cds--select__arrow') }}</template>
+<template id="icon-search">{{ icon('search', 'cds--search-magnifier-icon') }}</template>
 {% endblock %}
 
-{% block scripts %}<script src="{{ static_url('js/device_read.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('vendor/jquery/jquery.min.js') }}" defer></script>
+<script src="{{ static_url('vendor/datatables/dataTables.min.js') }}" defer></script>
+<script src="{{ static_url('js/device_read.js') }}" defer></script>{% endblock %}

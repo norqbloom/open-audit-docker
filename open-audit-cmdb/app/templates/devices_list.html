@@ -1,148 +1,179 @@
 {% extends "base.html" %}
+{% import "_cds.html" as cds %}
 {% block title %}デバイス{% endblock %}
 
 {% block content %}
-<div>
-  <div class="cds-breadcrumb">インベントリ</div>
-  <div class="cds-page-title-row">
-    <h1 class="cds-heading-04">デバイス</h1>
-  </div>
-</div>
+{{ cds.page_header('デバイス', [('インベントリ', None)]) }}
 
-<form id="filter-form" method="get" action="/devices" class="cds-filter-grid" aria-label="絞り込み">
+<form id="filter-form" method="get" action="/devices" class="cmdb-filter-grid" aria-label="絞り込み">
   {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
   {% for f in active_filters %}<input type="hidden" name="{{ f.key }}" value="{{ f.value }}">{% endfor %}
   {% for d in dropdowns %}
-  <label>
-    <span class="cds-label-01">{{ d.label }}</span>
-    <select class="cds-field filter-select" name="{{ d.key }}">
-      <option value="">すべて</option>
-      {% for o in d.options %}
-      <option value="{{ o.value }}"{% if filters.get(d.key) == o.value %} selected{% endif %}>{{ o.label }}</option>
-      {% endfor %}
-    </select>
-  </label>
+  <div class="cds--form-item">
+    <div class="cds--select">
+      <label for="filter-{{ d.key }}" class="cds--label">{{ d.label }}</label>
+      <div class="cds--select-input__wrapper">
+        <select id="filter-{{ d.key }}" name="{{ d.key }}" class="cds--select-input filter-select">
+          <option value="">すべて</option>
+          {% for o in d.options %}<option value="{{ o.value }}"{% if filters.get(d.key) == o.value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+        {{ icon('chevron--down', 'cds--select__arrow') }}
+      </div>
+    </div>
+  </div>
   {% endfor %}
   {% for cf in custom_fields %}
-  <label>
-    <span class="cds-label-01">{{ cf.name }}</span>
-    {% if cf.type == "list" %}
-    <select class="cds-field filter-select" name="{{ cf.key }}">
-      <option value="">すべて</option>
-      {% for opt in cf.options %}
-      <option value="{{ opt }}"{% if filters.get(cf.key) == opt %} selected{% endif %}>{{ opt }}</option>
-      {% endfor %}
-    </select>
-    {% else %}
-    <input class="cds-field" name="{{ cf.key }}" type="text" value="{{ filters.get(cf.key, '') }}" placeholder="部分一致（Enter で適用）">
-    {% endif %}
-  </label>
+  {% if cf.type == "list" %}
+  <div class="cds--form-item">
+    <div class="cds--select">
+      <label for="filter-{{ cf.key }}" class="cds--label">{{ cf.name }}</label>
+      <div class="cds--select-input__wrapper">
+        <select id="filter-{{ cf.key }}" name="{{ cf.key }}" class="cds--select-input filter-select">
+          <option value="">すべて</option>
+          {% for opt in cf.options %}<option value="{{ opt }}"{% if filters.get(cf.key) == opt %} selected{% endif %}>{{ opt }}</option>{% endfor %}
+        </select>
+        {{ icon('chevron--down', 'cds--select__arrow') }}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  {{ cds.text_input(cf.key, cf.name, filters.get(cf.key, ''), id='filter-' ~ cf.key, attrs='placeholder="部分一致（Enter で適用）"') }}
+  {% endif %}
   {% endfor %}
 </form>
 
-{% if active_filters or filters %}
-<div class="cds-filter-chips">
-  <span class="cds-label-01">絞り込み中：</span>
+{% if active_filters %}
+<div class="cmdb-filter-chips">
+  <span class="cmdb-label">絞り込み中：</span>
   {% for f in active_filters %}
-  <span class="cds-tag cds-tag--gray">{{ f.label }}: {{ f.value }}
-    <a href="#" class="remove-filter ms-1" data-key="{{ f.key }}" aria-label="{{ f.label }} の絞り込みを外す">{{ icon('x') }}</a></span>
+  <div class="cds--tag cds--tag--gray cds--tag--filter">
+    <span class="cds--tag__label">{{ f.label }}: {{ f.value }}</span>
+    <button type="button" class="cds--tag__close-icon remove-filter" data-key="{{ f.key }}" aria-label="{{ f.label }} の絞り込みを外す" title="絞り込みを外す">{{ icon('close') }}</button>
+  </div>
   {% endfor %}
-  <a class="cds-btn cds-btn--ghost cds-btn--sm" href="/devices">すべての絞り込みを外す</a>
+  <a class="cds--btn cds--btn--ghost cds--btn--sm" href="/devices">すべての絞り込みを外す</a>
 </div>
 {% endif %}
 
-<section class="cds-tile" aria-labelledby="table-title">
-  <div class="cds-table-toolbar" id="table-toolbar">
-    <h2 class="cds-heading-03" id="table-title">デバイス <span class="cds-count cds-muted" id="table-count"></span></h2>
-    <label class="cds-table-toolbar__search">
-      {{ icon('search') }}
-      <span class="visually-hidden">名前・IP・FQDN で検索</span>
-      <input type="search" id="table-search" placeholder="名前・IP・FQDN で検索" value="{{ q }}">
-    </label>
-    <div class="dropdown">
-      <button class="cds-btn cds-btn--ghost" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">表の設定</button>
-      <div class="dropdown-menu dropdown-menu-end cds-columns-menu" id="columns-menu">
-        <div class="cds-label-01 mb-2">表示する列</div>
-        {% for c in columns if c.key != 'icon' %}
-        <div class="form-check">
-          <input class="form-check-input column-toggle" type="checkbox" value="{{ c.key }}" id="col_{{ c.key }}">
-          <label class="form-check-label" for="col_{{ c.key }}">{{ c.label }}</label>
-        </div>
-        {% endfor %}
-        <button type="button" class="cds-btn cds-btn--ghost cds-btn--sm mt-2 px-0" id="columns-reset">標準に戻す</button>
+<div class="cds--data-table-container cmdb-table-container">
+  <div class="cds--data-table-header">
+    <h2 class="cds--data-table-header__title">デバイス</h2>
+    <p class="cds--data-table-header__description" id="table-count" aria-live="polite"></p>
+  </div>
+  <section class="cds--table-toolbar" aria-label="表の操作">
+    {% if can_edit %}
+    <div class="cds--batch-actions" id="batch-bar" aria-hidden="true">
+      <div class="cds--batch-summary"><p class="cds--batch-summary__para"><span id="batch-count" aria-live="polite"></span></p></div>
+      <div class="cds--action-list">
+        <button type="button" class="cds--btn cds--btn--primary" id="bulk-edit" tabindex="-1">項目を一括編集 {{ icon('edit', 'cds--btn__icon') }}</button>
+        <button type="button" class="cds--btn cds--btn--primary cds--batch-summary__cancel" id="clear-selection" tabindex="-1">キャンセル</button>
       </div>
     </div>
-    <a class="cds-btn cds-btn--ghost" id="export-csv" href="/devices/export.csv">CSV で書き出す</a>
-  </div>
-  {% if can_edit %}
-  <div class="cds-table-toolbar cds-batch-bar d-none" id="batch-bar">
-    <span class="cds-batch-count" id="batch-count" aria-live="polite"></span>
-    <button type="button" class="cds-btn cds-btn--on-color ms-auto" id="bulk-edit">項目を一括編集</button>
-    <span class="cds-batch-sep" aria-hidden="true"></span>
-    <button type="button" class="cds-btn cds-btn--on-color" id="clear-selection">キャンセル</button>
-  </div>
-  {% endif %}
-  <div class="cds-table-wrap">
-    <table id="devices-table" class="cds-table cds-table--lg w-100">
+    {% endif %}
+    <div class="cds--toolbar-content" id="toolbar-content">
+      <div class="cds--search cds--search--lg cds--toolbar-search-container-persistent" role="search">
+        <div class="cds--search-magnifier" aria-hidden="true">{{ icon('search', 'cds--search-magnifier-icon') }}</div>
+        <label for="table-search" class="cds--label">名前・IP・FQDN で検索</label>
+        <input type="search" id="table-search" class="cds--search-input" placeholder="名前・IP・FQDN で検索" value="{{ q }}" autocomplete="off">
+        <button type="button" class="cds--search-close{% if not q %} cds--search-close--hidden{% endif %}" id="table-search-clear" aria-label="検索を消去" title="検索を消去">{{ icon('close') }}</button>
+      </div>
+      <span class="cds--popover-container cds--popover--drop-shadow cds--popover--bottom-end cmdb-popover">
+        <button type="button" class="cds--btn cds--btn--ghost" data-popover-toggle aria-expanded="false" aria-controls="columns-menu">表の設定 {{ icon('settings--adjust', 'cds--btn__icon') }}</button>
+        <span class="cds--popover" id="columns-menu" role="dialog" aria-label="表示する列">
+          <span class="cds--popover-content">
+            <span class="cds--label">表示する列</span>
+            {% for c in columns if c.key != 'icon' %}
+            {{ cds.checkbox('col_' ~ c.key, c.label, id='col_' ~ c.key, attrs='data-column="' ~ c.key ~ '"') }}
+            {% endfor %}
+            <button type="button" class="cds--btn cds--btn--ghost cds--btn--sm" id="columns-reset">標準に戻す</button>
+          </span>
+        </span>
+      </span>
+      <a class="cds--btn cds--btn--ghost" id="export-csv" href="/devices/export.csv">CSV で書き出す {{ icon('download', 'cds--btn__icon') }}</a>
+    </div>
+  </section>
+  <div class="cds--data-table-content cmdb-table-scroll">
+    <table id="devices-table" class="cds--data-table cds--data-table--lg cds--data-table--sort cmdb-table">
       <thead>
         <tr>
-          {% if can_edit %}<th class="cds-select-cell"><input class="form-check-input" type="checkbox" id="select-all" aria-label="このページをすべて選択"></th>{% endif %}
-          {% for c in columns %}<th>{{ c.label }}</th>{% endfor %}
+          {% if can_edit %}<th class="cds--table-column-checkbox cmdb-select-cell" scope="col">{{ cds.checkbox('select_all', 'このページをすべて選択', id='select-all', hide_label=True) }}</th>{% endif %}
+          {% for c in columns %}
+          <th scope="col" data-key="{{ c.key }}"{% if c.orderable %} aria-sort="none"{% endif %}>
+            {% if c.orderable %}
+            <button type="button" class="cds--table-sort" data-sort="{{ c.key }}">
+              <span class="cds--table-sort__flex">
+                <span class="cds--table-header-label">{{ c.label }}</span>
+                {{ icon('arrow--up', 'cds--table-sort__icon', 20) }}
+                {{ icon('arrows--vertical', 'cds--table-sort__icon-unsorted', 20) }}
+              </span>
+            </button>
+            {% else %}<span class="cds--table-header-label">{{ c.label }}</span>{% endif %}
+          </th>
+          {% endfor %}
         </tr>
-        <tr class="cds-column-search">
+        <tr class="cmdb-column-search">
           {% if can_edit %}<th></th>{% endif %}
           {% for c in columns %}
-          <th>{% if c.search_sql %}<input type="search" class="cds-field cds-field--sm" data-column="{{ c.key }}" placeholder="{{ c.label }}" aria-label="{{ c.label }} で検索">{% endif %}</th>
+          <th>{% if c.search_sql %}<input type="search" class="cds--text-input cds--text-input--sm" data-column="{{ c.key }}" placeholder="{{ c.label }}" aria-label="{{ c.label }} で検索">{% endif %}</th>
           {% endfor %}
         </tr>
       </thead>
       <tbody></tbody>
     </table>
   </div>
-</section>
+  <div id="pagination"></div>
+</div>
 
 {% if can_edit %}
-<div class="modal fade" id="bulk-modal" tabindex="-1" aria-labelledby="bulk-modal-title" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2 class="cds-heading-03" id="bulk-modal-title">項目を一括編集</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="閉じる"></button>
-      </div>
-      <div class="modal-body">
-        <p>選択した <strong id="bulk-target-count">0</strong> 台の項目を一括で変更します。変更は Open-AudIT 経由で保存され、各デバイスの Edit Log に記録されます。</p>
-        <label class="d-flex flex-column gap-2 mb-3">
-          <span class="cds-label-01">項目</span>
-          <select class="cds-field" id="bulk-field" style="background: var(--cds-background)">
-            <optgroup label="Device">
-              {% for f in bulk_fields if not f.custom %}<option value="{{ f.key }}">{{ f.label }}</option>{% endfor %}
-            </optgroup>
-            {% if bulk_fields|selectattr('custom')|list %}
-            <optgroup label="Fields">
-              {% for f in bulk_fields if f.custom %}<option value="{{ f.key }}">{{ f.label }}</option>{% endfor %}
-            </optgroup>
-            {% endif %}
-          </select>
-        </label>
-        <div class="d-flex flex-column gap-2 mb-2 cds-layer">
-          <label class="cds-label-01" for="bulk-value">値</label>
-          <div id="bulk-value-wrap"></div>
-        </div>
-        <div class="cds-notification mt-3 d-none" id="bulk-confirm" role="status">
-          {{ cds_icon('warning') }}
-          <div id="bulk-confirm-text"></div>
-        </div>
-        <div class="cds-unset small mt-2" id="bulk-error" style="white-space: pre-line;"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="cds-btn cds-btn--secondary" data-bs-dismiss="modal">キャンセル</button>
-        <button type="button" class="cds-btn cds-btn--primary" id="bulk-apply">変更を保存</button>
+<dialog id="bulk-modal" class="cmdb-dialog" aria-labelledby="bulk-modal-title">
+  <div class="cds--modal-container cds--modal-container--sm" role="document">
+    <div class="cds--modal-header">
+      <h2 class="cds--modal-header__label">デバイス</h2>
+      <h3 class="cds--modal-header__heading" id="bulk-modal-title">項目を一括編集</h3>
+      <div class="cds--modal-close-button">
+        <button type="button" class="cds--modal-close" data-dialog-close aria-label="閉じる" title="閉じる">{{ icon('close', 'cds--modal-close__icon', 20) }}</button>
       </div>
     </div>
+    <div class="cds--modal-content cmdb-stack cmdb-stack--sm">
+      <p>選択した <strong id="bulk-target-count">0</strong> 台の項目を一括で変更します。変更は Open-AudIT 経由で保存され、各デバイスの Edit Log に記録されます。</p>
+      <div class="cds--form-item">
+        <div class="cds--select">
+          <label for="bulk-field" class="cds--label">項目</label>
+          <div class="cds--select-input__wrapper">
+            <select id="bulk-field" class="cds--select-input">
+              <optgroup label="Device">
+                {% for f in bulk_fields if not f.custom %}<option value="{{ f.key }}">{{ f.label }}</option>{% endfor %}
+              </optgroup>
+              {% if bulk_fields|selectattr('custom')|list %}
+              <optgroup label="Fields">
+                {% for f in bulk_fields if f.custom %}<option value="{{ f.key }}">{{ f.label }}</option>{% endfor %}
+              </optgroup>
+              {% endif %}
+            </select>
+            {{ icon('chevron--down', 'cds--select__arrow') }}
+          </div>
+        </div>
+      </div>
+      <div class="cds--form-item">
+        <label class="cds--label" for="bulk-value">値</label>
+        <div id="bulk-value-wrap" class="cmdb-stack cmdb-stack--sm"></div>
+      </div>
+      <div id="bulk-confirm" class="cmdb-hidden">{{ cds.notification('warning', '確認してください', '') }}</div>
+      <div class="cmdb-field-error" id="bulk-error" style="white-space: pre-line;"></div>
+    </div>
+    <div class="cds--modal-footer cds--btn-set">
+      <button type="button" class="cds--btn cds--btn--secondary" data-dialog-close>キャンセル</button>
+      <button type="button" class="cds--btn cds--btn--primary" id="bulk-apply">変更を保存</button>
+    </div>
   </div>
-</div>
+</dialog>
 {% endif %}
 {% include "_toast.html" %}
+
+{# Icons for the pagination and cells drawn by JavaScript #}
+<template id="icon-chevron-left">{{ icon('chevron--left', 'cds--btn__icon') }}</template>
+<template id="icon-chevron-right">{{ icon('chevron--right', 'cds--btn__icon') }}</template>
+<template id="icon-chevron-down">{{ icon('chevron--down', 'cds--select__arrow') }}</template>
 
 <script id="devices-config" type="application/json">{{ {
   "canEdit": can_edit,
@@ -154,4 +185,6 @@
 }|tojson }}</script>
 {% endblock %}
 
-{% block scripts %}<script src="{{ static_url('js/devices_list.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('vendor/jquery/jquery.min.js') }}" defer></script>
+<script src="{{ static_url('vendor/datatables/dataTables.min.js') }}" defer></script>
+<script src="{{ static_url('js/devices_list.js') }}" defer></script>{% endblock %}

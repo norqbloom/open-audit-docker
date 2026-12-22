@@ -6,54 +6,61 @@
   <title>{% block title %}CMDB{% endblock %} - CMDB</title>
   <link rel="icon" href="{{ oa_asset }}/icons/devices.svg" type="image/svg+xml">
   <link href="{{ static_url('vendor/ibm-plex/ibm-plex.css') }}" rel="stylesheet">
-  <link href="{{ static_url('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
-  <link href="{{ static_url('vendor/datatables/dataTables.bootstrap5.min.css') }}" rel="stylesheet">
+  <link href="{{ static_url('vendor/carbon/carbon.min.css') }}" rel="stylesheet">
   <link href="{{ static_url('css/cmdb.css') }}" rel="stylesheet">
-  <script src="{{ static_url('vendor/jquery/jquery.min.js') }}" defer></script>
-  <script src="{{ static_url('vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
-  <script src="{{ static_url('vendor/datatables/dataTables.min.js') }}" defer></script>
-  <script src="{{ static_url('vendor/datatables/dataTables.bootstrap5.min.js') }}" defer></script>
   <script src="{{ static_url('js/cmdb.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
-  <a class="visually-hidden-focusable cds-btn cds-btn--primary" href="#main">本文へ移動</a>
-  {% set current_user = request.state.user %}
-  <header class="cds-header">
-    <a class="cds-header__name" href="/devices">CMDB</a>
-    <span class="cds-header__sub">Open-AudIT 連携</span>
+{% import "_cds.html" as cds %}
+{% set current_user = request.state.user %}
+<body class="cmdb-body{% if current_user %} cmdb-body--signed-in{% endif %}">
+  <header class="cds--header cds--g100" aria-label="CMDB">
+    <a href="#main-content" class="cds--skip-to-content">本文へ移動</a>
     {% if current_user %}
-    <div class="cds-header__actions">
-      <span class="cds-header__sub">{{ current_user.label }}（{{ current_user.role_label }}）</span>
-      <a href="/account" class="cds-header__link">アカウント設定</a>
-      <form method="post" action="/logout" class="m-0">
+    <button type="button" class="cds--header__menu-trigger cds--header__action cds--header__menu-toggle cmdb-menu-toggle"
+            aria-label="メニューを開く" aria-controls="side-nav" aria-expanded="false">{{ icon('menu', '', 20) }}</button>
+    {% endif %}
+    <a class="cds--header__name" href="/devices"><span class="cds--header__name--prefix">CMDB</span>&nbsp;Open-AudIT 連携</a>
+    {% if current_user %}
+    <div class="cds--header__global">
+      <span class="cmdb-header__user">{{ current_user.label }}（{{ current_user.role_label }}）</span>
+      <a class="cds--header__action" href="/account" aria-label="アカウント設定" title="アカウント設定">{{ icon('user--avatar', '', 20) }}</a>
+      <form method="post" action="/logout" class="cmdb-header__form">
         <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
-        <button type="submit" class="cds-header__link cds-header__button">ログアウト</button>
+        <button type="submit" class="cds--header__action" aria-label="ログアウト" title="ログアウト">{{ icon('logout', '', 20) }}</button>
       </form>
     </div>
     {% endif %}
   </header>
 
-  <div class="cds-shell">
-    {% if current_user %}
-    <nav class="cds-side-nav" aria-label="メニュー">
-      <div class="cds-side-nav__label cds-label-01">インベントリ</div>
-      <a href="/devices"{% if request.url.path.startswith('/devices') %} class="active" aria-current="page"{% endif %}>デバイス</a>
+  {% if current_user %}
+  <nav class="cds--side-nav cds--side-nav__navigation cds--side-nav--ux cmdb-side-nav" id="side-nav" aria-label="メニュー">
+    <ul class="cds--side-nav__items">
+      <li class="cds--side-nav__item">
+        <a class="cds--side-nav__link{% if request.url.path.startswith('/devices') %} cds--side-nav__link--current{% endif %}" href="/devices"{% if request.url.path.startswith('/devices') %} aria-current="page"{% endif %}>
+          <span class="cds--side-nav__link-text">デバイス</span></a>
+      </li>
       {% if current_user.is_admin %}
-      <div class="cds-side-nav__label cds-label-01">管理</div>
-      <a href="/admin/users"{% if request.url.path.startswith('/admin/users') %} class="active" aria-current="page"{% endif %}>アカウント管理</a>
+      <li class="cds--side-nav__divider" role="separator"></li>
+      <li class="cds--side-nav__item">
+        <a class="cds--side-nav__link{% if request.url.path.startswith('/admin/users') %} cds--side-nav__link--current{% endif %}" href="/admin/users"{% if request.url.path.startswith('/admin/users') %} aria-current="page"{% endif %}>
+          <span class="cds--side-nav__link-text">アカウント管理</span></a>
+      </li>
       {% endif %}
       {% if oa_base_url %}
-      <div class="cds-side-nav__label cds-label-01">外部</div>
-      <a href="{{ oa_base_url }}/" target="_blank" rel="noopener">Open-AudIT を開く {{ icon('external-link') }}</a>
+      <li class="cds--side-nav__divider" role="separator"></li>
+      <li class="cds--side-nav__item">
+        <a class="cds--side-nav__link" href="{{ oa_base_url }}/" target="_blank" rel="noopener">
+          <span class="cds--side-nav__link-text">Open-AudIT を開く {{ icon('launch') }}</span></a>
+      </li>
       {% endif %}
-    </nav>
-    {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
 
-    <main class="cds-content" id="main">
-      {% block content %}{% endblock %}
-    </main>
-  </div>
+  <main class="cds--content cmdb-content" id="main-content">
+    {% block content %}{% endblock %}
+  </main>
   {% block scripts %}{% endblock %}
 </body>
 </html>

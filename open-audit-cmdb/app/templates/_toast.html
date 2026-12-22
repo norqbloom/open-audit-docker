@@ -1,7 +1,9 @@
-<div class="cds-toast-region" aria-live="polite" aria-atomic="true">
-  <div id="cmdb-toast" class="cds-toast" role="status">
-    <span class="cds-toast__icon"></span>
-    <div class="cds-toast__body"></div>
-    <button type="button" class="cds-toast__close" aria-label="通知を閉じる">{{ icon('x') }}</button>
+<div class="cmdb-toast-region" aria-live="polite" aria-atomic="true">
+  <div id="cmdb-toast" class="cds--toast-notification cds--toast-notification--low-contrast cds--toast-notification--success" role="status" hidden>
+    <span class="cmdb-toast-icon"></span>
+    <div class="cds--toast-notification__details">
+      <div class="cds--toast-notification__title"></div>
+    </div>
+    <button type="button" class="cds--toast-notification__close-button" aria-label="通知を閉じる" title="通知を閉じる">{{ icon('close', 'cds--toast-notification__close-icon', 20) }}</button>
   </div>
 </div>

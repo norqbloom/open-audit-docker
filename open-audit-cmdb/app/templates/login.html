@@ -1,34 +1,25 @@
 {% extends "base.html" %}
+{% import "_cds.html" as cds %}
 {% block title %}ログイン{% endblock %}
 
 {% block content %}
-<div class="cds-login">
+<div class="cmdb-login">
   <div>
-    <div class="cds-breadcrumb">Open-AudIT 連携 CMDB</div>
-    <h1 class="cds-heading-04 mt-2">ログイン</h1>
+    <div class="cmdb-label">Open-AudIT 連携 CMDB</div>
+    <h1 class="cmdb-page-header__title">ログイン</h1>
   </div>
-  {% include "_messages.html" %}
-  <section class="cds-tile cds-tile--padded">
-    <form method="post" action="/login" class="cds-form" novalidate>
-      <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
-      <input type="hidden" name="next" value="{{ next }}">
-      <label class="cds-form-item">
-        <span class="cds-label-01">ユーザー名</span>
-        <input class="cds-field" style="background: var(--cds-background)" name="username" value="{{ username }}"
-               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
-      </label>
-      <label class="cds-form-item">
-        <span class="cds-label-01">パスワード</span>
-        <input class="cds-field" style="background: var(--cds-background)" name="password" type="password"
-               autocomplete="current-password" required>
-      </label>
-      <button type="submit" class="cds-btn cds-btn--primary cds-btn--block">ログイン</button>
-    </form>
-  </section>
+  {{ cds.messages(error=error) }}
+  <form method="post" action="/login" class="cds--tile cmdb-form" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    {{ cds.text_input('username', 'ユーザー名', username, attrs='autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus') }}
+    {{ cds.text_input('password', 'パスワード', '', 'password', attrs='autocomplete="current-password" required') }}
+    <button type="submit" class="cds--btn cds--btn--primary">ログイン</button>
+  </form>
   {% if google_enabled %}
-  <div class="cds-divider">または</div>
-  <a class="cds-btn cds-btn--tertiary cds-btn--block" href="/auth/google/login?next={{ next|urlencode }}">Google アカウントでログイン</a>
-  <p class="cds-label-01 m-0">Google ログインは、管理者が CMDB に登録したメールアドレスのアカウントだけが使えます。</p>
+  <div class="cmdb-divider">または</div>
+  <a class="cds--btn cds--btn--tertiary" href="/auth/google/login?next={{ next|urlencode }}">Google アカウントでログイン</a>
+  <p class="cmdb-label">Google ログインは、管理者が CMDB に登録したメールアドレスのアカウントだけが使えます。</p>
   {% endif %}
 </div>
 {% endblock %}

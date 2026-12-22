@@ -1,0 +1,64 @@
+// Carbon Design System v11 styles used by the CMDB ("CMDB Console" design system = Carbon g10).
+//
+// Only the components the CMDB uses are compiled. The output is committed as
+// app/static/vendor/carbon/carbon.min.css so the image needs no Node/Sass build.
+// To rebuild, see carbon/README.md.
+
+@use 'sass:string';
+
+// IBM Plex fonts are vendored separately (app/static/vendor/ibm-plex); Japanese text uses
+// IBM Plex Sans JP first.
+@use '@carbon/type/scss/font-family' with (
+  $font-families: (
+    'sans': string.unquote("'IBM Plex Sans JP', 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif"),
+    'mono': string.unquote("'IBM Plex Mono', ui-monospace, monospace"),
+    'sans-condensed': string.unquote("'IBM Plex Sans JP', 'IBM Plex Sans', system-ui, sans-serif"),
+    'serif': string.unquote("'IBM Plex Serif', serif"),
+  )
+);
+
+@use '@carbon/styles/scss/config' with (
+  $prefix: 'cds',
+  $css--font-face: false,
+);
+
+@use '@carbon/styles/scss/themes';
+@use '@carbon/styles/scss/theme' with (
+  $theme: themes.$g10,
+);
+
+@use '@carbon/styles/scss/reset';
+@use '@carbon/styles/scss/type';
+@use '@carbon/styles/scss/layer';
+// Size and density tokens (--cds-layout-size-height-*) that form controls and buttons rely on.
+@use '@carbon/styles/scss/layout';
+// Theme zones: the header bar uses .cds--g100 (dark), as the CMDB Console UI shell specifies.
+@use '@carbon/styles/scss/zone';
+
+@use '@carbon/styles/scss/components/ui-shell';
+@use '@carbon/styles/scss/components/breadcrumb';
+@use '@carbon/styles/scss/components/button';
+@use '@carbon/styles/scss/components/link';
+@use '@carbon/styles/scss/components/tag';
+@use '@carbon/styles/scss/components/tabs';
+@use '@carbon/styles/scss/components/tile';
+@use '@carbon/styles/scss/components/notification';
+@use '@carbon/styles/scss/components/form';
+@use '@carbon/styles/scss/components/text-input';
+@use '@carbon/styles/scss/components/select';
+@use '@carbon/styles/scss/components/checkbox';
+@use '@carbon/styles/scss/components/search';
+@use '@carbon/styles/scss/components/data-table';
+@use '@carbon/styles/scss/components/data-table/action';
+@use '@carbon/styles/scss/components/data-table/sort';
+@use '@carbon/styles/scss/components/pagination';
+@use '@carbon/styles/scss/components/modal';
+@use '@carbon/styles/scss/components/structured-list';
+@use '@carbon/styles/scss/components/popover';
+@use '@carbon/styles/scss/components/overflow-menu';
+@use '@carbon/styles/scss/components/inline-loading';
+
+// Emit the g10 theme tokens as CSS custom properties (--cds-background, --cds-layer-01, ...).
+:root {
+  @include theme.theme();
+}

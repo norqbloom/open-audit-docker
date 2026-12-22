@@ -8,13 +8,13 @@ from __future__ import annotations
 from markupsafe import Markup, escape
 
 _ICONS = {
-    "success": '<svg class="cds-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#24a148"/>'
+    "success": '<svg class="cmdb-status__icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#24a148"/>'
                '<path d="M4.8 8.2 7 10.4l4.2-4.6" fill="none" stroke="#fff" stroke-width="1.6"/></svg>',
-    "error": '<svg class="cds-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#da1e28"/>'
+    "error": '<svg class="cmdb-status__icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#da1e28"/>'
              '<path d="m5.5 5.5 5 5m0-5-5 5" stroke="#fff" stroke-width="1.6"/></svg>',
-    "neutral": '<svg class="cds-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" '
+    "neutral": '<svg class="cmdb-status__icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" '
                'stroke="#525252" stroke-width="1.4"/><path d="M4.8 8h6.4" stroke="#525252" stroke-width="1.4"/></svg>',
-    "warning": '<svg class="cds-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14.5H1z" fill="#f1c21b"/>'
+    "warning": '<svg class="cmdb-status__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14.5H1z" fill="#f1c21b"/>'
                '<path d="M8 6v4.2M8 11.6v1.2" stroke="#161616" stroke-width="1.4"/></svg>',
 }
 
@@ -49,9 +49,9 @@ def icon(kind: str) -> Markup:
 def status_indicator(value) -> Markup:
     value = (value or "").strip()
     if not value:
-        return Markup('<span class="cds-muted">—</span>')
+        return Markup('<span class="cmdb-muted">—</span>')
     kind, label, _ = STATUS.get(value, ("neutral", value, "gray"))
-    return Markup(f'<span class="cds-status">{_ICONS[kind]}{escape(label)}</span>')
+    return Markup(f'<span class="cmdb-status">{_ICONS[kind]}{escape(label)}</span>')
 
 
 def status_tag(value) -> Markup:
@@ -71,6 +71,7 @@ def environment_tag(value) -> Markup:
 
 
 def tag(color: str, text) -> Markup:
+    """A Carbon tag (read-only)."""
     if not text:
         return Markup("")
-    return Markup(f'<span class="cds-tag cds-tag--{escape(color)}">{escape(text)}</span>')
+    return Markup(f'<span class="cds--tag cds--tag--{escape(color)}"><span class="cds--tag__label">{escape(text)}</span></span>')

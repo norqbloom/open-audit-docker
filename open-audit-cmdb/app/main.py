@@ -44,12 +44,16 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 auth.init_db()
 
 
+# Carbon icon names (app/static/icons/carbon, from @carbon/icons) for the names used in templates.
+_ICON_ALIASES = {"external-link": "launch", "pencil": "edit", "x": "close"}
+
+
 @lru_cache(maxsize=64)
 def _icon_svg(name: str) -> str:
-    path = STATIC_DIR / "icons" / "lucide" / f"{name}.svg"
+    path = STATIC_DIR / "icons" / "carbon" / f"{_ICON_ALIASES.get(name, name)}.svg"
     svg = path.read_text(encoding="utf-8")
     svg = re.sub(r"<!--.*?-->", "", svg, flags=re.S).strip()
-    return re.sub(r'\s+', " ", svg)
+    return re.sub(r"\s+", " ", svg)
 
 
 @lru_cache(maxsize=128)
@@ -74,10 +78,11 @@ async def static_cache_headers(request: Request, call_next):
     return response
 
 
-def icon(name: str, cls: str = "") -> Markup:
+def icon(name: str, cls: str = "", size: int = 16) -> Markup:
+    """An inline Carbon icon (decorative: aria-hidden; give the control its own label)."""
     svg = _icon_svg(name).replace(
-        'class="lucide', f'aria-hidden="true" class="oa-svg-icon {cls} lucide', 1
-    )
+        "<svg ", f'<svg focusable="false" aria-hidden="true" width="{size}" height="{size}" fill="currentColor" '
+                f'class="cmdb-icon {cls}" ', 1)
     return Markup(svg)
 
 

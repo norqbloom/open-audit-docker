@@ -24,3 +24,4 @@ auth/*
 # Python
 __pycache__/
 *.pyc
+open-audit-cmdb/carbon/node_modules/
