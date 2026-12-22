@@ -21,10 +21,10 @@ run_backup() {
         "${DB_NAME}" | gzip > "/backups/openaudit_db_${ts}.sql.gz.tmp"
     mv "/backups/openaudit_db_${ts}.sql.gz.tmp" "/backups/openaudit_db_${ts}.sql.gz"
 
-    # 2. 永続化ボリューム（添付ファイル・画像・スクリプト・SSL証明書）のアーカイブ
+    # 2. 永続化ボリューム（添付ファイル・画像・スクリプト・SSL証明書・CMDB アカウント）のアーカイブ
     tar czf "/backups/openaudit_files_${ts}.tar.gz.tmp" \
         -C /mnt/volumes \
-        attachments custom_images scripts letsencrypt
+        attachments custom_images scripts letsencrypt cmdb_data
     mv "/backups/openaudit_files_${ts}.tar.gz.tmp" "/backups/openaudit_files_${ts}.tar.gz"
 
     # 3. 保持日数を過ぎた古いバックアップを削除

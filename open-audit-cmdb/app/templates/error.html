@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}エラー{% endblock %}
+{% block content %}
+<h1 class="cds-heading-04">表示できません</h1>
+<div class="cds-notification cds-notification--error" role="alert">{{ cds_icon('error') }}<div>{{ message }}</div></div>
+<div><a class="cds-btn cds-btn--tertiary" href="/devices">デバイス一覧へ戻る</a></div>
+{% endblock %}

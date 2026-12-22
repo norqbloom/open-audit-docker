@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}アカウント管理{% endblock %}
+
+{% block content %}
+<div>
+  <div class="cds-breadcrumb">管理</div>
+  <div class="cds-page-title-row">
+    <h1 class="cds-heading-04">アカウント管理</h1>
+    <div class="cds-page-actions"><a class="cds-btn cds-btn--primary" href="/admin/users/new">アカウントを追加</a></div>
+  </div>
+</div>
+{% include "_messages.html" %}
+{% if not google_enabled %}
+<div class="cds-notification" role="status">{{ cds_icon('warning') }}<div>Google ログインは設定されていません（<span class="cds-mono">GOOGLE_CLIENT_ID</span> / <span class="cds-mono">GOOGLE_CLIENT_SECRET</span>）。メールアドレスを登録しておくと、設定後にその Google アカウントでログインできます。</div></div>
+{% endif %}
+
+<section class="cds-tile">
+  <div class="cds-table-toolbar"><h2 class="cds-heading-03">アカウント <span class="cds-count cds-muted">{{ users|length }} 件</span></h2></div>
+  <div class="cds-table-wrap">
+    <table class="cds-table cds-table--lg w-100">
+      <thead><tr>
+        <th scope="col">ユーザー名</th><th scope="col">表示名</th><th scope="col">権限</th><th scope="col">ログイン方法</th>
+        <th scope="col">状態</th><th scope="col">最終ログイン</th>
+      </tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><a href="/admin/users/{{ u.id }}" class="cds-mono">{{ u.username }}</a>{% if u.id == request.state.user.id %} <span class="cds-muted">（自分）</span>{% endif %}</td>
+          <td>{{ u.display_name or '—' }}</td>
+          <td>{{ cds_tag('blue' if u.is_admin else 'gray', u.role_label) }}</td>
+          <td>{% if u.has_password %}パスワード{% endif %}{% if u.has_password and u.email %}、{% endif %}{% if u.email %}Google（{{ u.email }}）{% endif %}</td>
+          <td>{% if u.active %}<span class="cds-status">{{ cds_icon('success') }}有効</span>{% else %}<span class="cds-status">{{ cds_icon('neutral') }}無効</span>{% endif %}</td>
+          <td>{{ u.last_login_at or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

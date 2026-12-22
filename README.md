@@ -12,7 +12,8 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
     * サーバー自身（`127.0.0.1` / `::1`）からのアクセスは常に許可し、Basic 認証も不要です（CMDB からの API 呼び出し用）。
   * 監視対象サーバーからの監査データ送信（`POST /index.php/input/devices` 等）は `AUDIT_ALLOWED_IPS` により独立して許可できます（Basic 認証不要）。
 * **独自 CMDB Web UI（`open-audit-cmdb`）の同梱:**
-  * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS`（および任意の `CMDB_ENABLE_BASIC_AUTH`）で個別にアクセス制御できます。
+  * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS` で個別にアクセス制御できます。
+  * **ログインとアカウント管理:** CMDB 独自のアカウント（管理者・編集者・閲覧者）でログインします。ユーザー名とパスワードのほか、管理者が登録したメールアドレスの Google アカウントでもログインできます（Google SSO、任意）。管理者は画面からアカウントを追加・変更・無効化・削除できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
   * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
@@ -25,7 +26,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
     * 監査結果の各セクション、カスタムフィールドの定義、添付ファイル、認証情報、デバイスの追加・削除は Open-AudIT 標準画面で行います。
     * 書き込みは DB 直接ではなく Open-AudIT の API（`app/oa_api.py`）経由で行うため、Open-AudIT 側の権限チェックが効き、各デバイスの Edit Log に記録されます。
     * 選択式は選択肢の値のみ、日付は `YYYY-MM-DD`、IP は IPv4/IPv6、ポート番号などは整数のみ受け付けます。空欄で保存すると値をクリアします（Name と選択式の標準項目はクリア不可）。
-    * 誰が変更したか（Basic 認証のユーザー名または接続元 IP）は `open-audit-cmdb` コンテナのログにも記録されます。
+    * 誰が変更したか（CMDB のログインユーザー名と接続元 IP）は `open-audit-cmdb` コンテナのログにも記録されます。編集できるのは管理者と編集者だけです。
     * `OA_API_USER` / `OA_API_PASS` が未設定の場合は閲覧専用になります。
 * **Rocky Linux 対応済み GUI テンプレート:** `scripts/audit_linux.sh` をコンテナ内の原本へ読み取り専用（`:ro`）でマウントしており、Web UI からダウンロードするだけで「Rocky Linux 対応済み＋環境ごとの送信先 URL 自動挿入済み」のスクリプトを取得できます。
 * **グループ URL リダイレクト:** `/open-audit/index.php/devices?sub_resource=group&sub_resource_id=<ID>` へのアクセスを `/index.php/groups/<ID>/execute` へ 301 リダイレクトします。
@@ -58,7 +59,9 @@ open-audit-docker/
 │       ├── ui.py                   # 状態表示・タグの部品（デザインシステム）
 │       ├── oa_api.py               # Open-AudIT JSON API クライアント（デバイス情報の更新）
 │       ├── edits.py                # デバイス情報・カスタムフィールド編集の入力チェック・一括更新
-│       ├── templates/              # Jinja2 テンプレート（base / devices_list / device_read）
+│       ├── auth.py                 # ログイン・アカウント（SQLite）・権限・セッション・Google SSO
+│       ├── manage.py               # アカウント管理 CLI（最初の管理者の作成、パスワード再設定など）
+│       ├── templates/              # Jinja2 テンプレート（一覧・詳細・ログイン・アカウント設定・アカウント管理）
 │       └── static/                 # CSS・JS・同梱ライブラリ（vendor/README.md にライセンス一覧）
 └── scripts/
     └── audit_linux.sh              # Rocky Linux 対応済み監査スクリプト原本（GUI連携用）
@@ -86,7 +89,8 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 | デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース）。トークン（色・文字・余白・サイズ）は `app/static/css/cmdb.css` の CSS 変数 `--cds-*`、状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js` |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
-| 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`CMDB_ALLOWED_IPS`・任意の Basic 認証） |
+| 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`CMDB_ALLOWED_IPS`。Basic 認証は任意で、ログイン機能があるため通常は不要） |
+| ログイン | CMDB 独自のアカウント。`cmdb_data` ボリュームの SQLite（`/data/cmdb.sqlite3`）に保存し、Open-AudIT の DB には書き込まない（`app/auth.py`） |
 | API 接続先 | `https://127.0.0.1`（`Host: ${DOMAIN}`、証明書検証なし）。127.0.0.1 / ::1 からのアクセスは Open-AudIT の `ALLOWED_IPS`・Basic 認証の対象外 |
 | アイコン | Open-AudIT コンテナ内の画像を Apache が `/oa/icons/`・`/oa/device_images/` として配信 |
 | 静的ファイル | テンプレートは `static_url()` で `?v=<内容のハッシュ>` 付き URL を出力し、長期キャッシュ（immutable）。ハッシュなしの URL は `no-cache`、HTML は `no-store`。更新後に古い JS が使われることはない |
@@ -109,6 +113,28 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
   * 各セクションは白いタイル。項目と値のセクションは「項目名（太字）／値」の表、部品のセクションは灰色の見出し行の表。11 行以上ある表にはページ送りと検索欄が付く。空の値は「—」、Owner と Maintenance Expires が空なら赤字で「未設定」。
   * URL の `#hardware` などでタブを、`#disk` などのセクション名でそのセクションを含むタブを直接開ける。
   * 定義は `app/sections.py`（セクション）と `app/views.py`（タブへの割り当て・タイル）。部品テーブルは `current = 'y'` の行のみ。ログ系は最新 1000 行まで。認証情報は名前・種類・説明のみ表示（中身は読まない）。
+
+### ログインとアカウント
+
+* **ログインが必要な範囲:** すべての画面と API。例外は `/login`、`/auth/google/*`、`/static/*`、`/health` だけ。ログインしていなければ画面はログイン画面へ（ログイン後に元の画面へ戻る）、API は 401。
+* **権限:**
+
+| 権限 | できること |
+| --- | --- |
+| 管理者 | 閲覧、デバイス情報の編集、アカウント管理（`/admin/users`） |
+| 編集者 | 閲覧、デバイス情報の編集 |
+| 閲覧者 | 閲覧だけ（編集ボタン・行選択は表示されず、編集 API は 403） |
+
+* **ログイン方法:**
+  * ユーザー名とパスワード。パスワードは 10 文字以上、scrypt でハッシュ化して保存。同じ接続元またはユーザー名で 15 分間に 5 回失敗すると、15 分間ログインできない。
+  * Google アカウント（`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` を設定したときだけ表示）。OpenID Connect の認可コードフローで、Google が確認済みのメールアドレスが CMDB のアカウントに登録されている場合だけログインできる（未登録の人は入れない）。初回ログインで Google アカウントの ID をアカウントに結び付け、以後はその Google アカウントだけを受け付ける。`GOOGLE_ALLOWED_DOMAINS` を設定すると、そのドメインのアカウントに限る。
+  * 1 つのアカウントでパスワードと Google の両方を使える。パスワードなし（Google のみ）のアカウントも作れる。
+* **セッション:** 署名付き Cookie（`cmdb_session`、HttpOnly・Secure・SameSite=Lax）。12 時間で切れる。パスワードの変更・再設定、権限の変更、無効化、メールアドレスの変更をすると、そのアカウントの既存のログインはすべて解除される。署名鍵は `CMDB_SECRET_KEY`（空なら初回起動時に生成して `/data/secret_key` に保存）。
+* **アカウント管理（管理者）:** アカウントの追加（ユーザー名・表示名・Google 用メールアドレス・権限・パスワード）、変更、有効・無効、パスワードの再設定・削除（Google のみにする）、アカウントの削除（ユーザー名の入力で確認）。有効な管理者が 0 人になる変更と、自分自身の無効化・削除はできない。
+* **アカウント設定（全員）:** `/account` で自分の情報の確認とパスワードの変更。
+* **CSRF 対策:** ログイン・ログアウト・アカウント関係のフォームはセッションごとのトークンを確認。編集 API は従来どおり `X-Requested-With` ヘッダー・JSON・同一 Origin を確認。
+* **記録:** ログイン（成功・失敗）、ログアウト、パスワード変更、アカウントの追加・変更・削除を `cmdb.auth` ロガーに記録（`docker compose logs open-audit-cmdb | grep cmdb.auth`）。
+* **CLI:** `docker compose exec open-audit-cmdb python -m app.manage <コマンド>`。`create-user`（アカウント作成）、`set-password`（パスワード再設定）、`set-active`（有効・無効）、`list-users`（一覧）。
 
 ### 編集できる項目
 
@@ -145,7 +171,7 @@ Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目�
   * Name と選択式の標準項目は空にできない。選択式は選択肢以外を拒否。
 * **記録**
   * Open-AudIT 側：各デバイスの Edit Log に `source=user` として記録（変更者は API 用アカウント）。ユーザー編集は監査より優先されるため、監査で取得される項目を手で変えると以後の監査ではその項目は上書きされない（Open-AudIT の仕様）。
-  * CMDB 側：`cmdb.edits` ロガーに操作者（Apache の Basic 認証ユーザー名、なければ接続元 IP）と値を記録（`docker compose logs open-audit-cmdb | grep cmdb.edits`）。
+  * CMDB 側：`cmdb.edits` ロガーに操作者（CMDB のログインユーザー名と接続元 IP）と値を記録（`docker compose logs open-audit-cmdb | grep cmdb.edits`）。
 * **安全対策**
   * 編集 API（`POST /api/devices/{id}/fields`、`POST /api/devices/bulk/fields`）は `X-Requested-With: cmdb` ヘッダー、JSON 本文、同一 Origin を必須とし、CSRF を防止。
   * Open-AudIT のログインセッションは CMDB 内で保持し、期限切れ（401/403）時は 1 回だけ再ログインして再試行。
@@ -188,9 +214,12 @@ vi .env
 | `CMDB_DOMAIN` | 独自 CMDB Web UI にアクセスする FQDN（空なら無効） | `cmdb.example.com` |
 | `CMDB_PORT` | ホスト内部で CMDB が待ち受けるポート | `8000` |
 | `CMDB_ALLOWED_IPS` | CMDB 画面の許可 IP（スペース区切り） | `"127.0.0.1 ::1 203.0.113.10"` |
-| `CMDB_ENABLE_BASIC_AUTH` | CMDB 画面の Basic 認証有効化（`true` / `false`） | `false` |
+| `CMDB_ENABLE_BASIC_AUTH` | CMDB 画面の Basic 認証有効化（`true` / `false`）。CMDB のログイン機能があるため通常は `false` | `false` |
 | `CMDB_DB_USER` / `CMDB_DB_PASS` | CMDB が使用する MariaDB Read-Only ユーザー情報 | `cmdb_read` / 任意のパスワード |
 | `OA_API_USER` / `OA_API_PASS` | CMDB からデバイス情報を編集するための Open-AudIT アカウント（`org_admin` ロール）。空なら閲覧専用 | `cmdb_api` / 任意 |
+| `CMDB_SECRET_KEY` | CMDB のセッション Cookie の署名鍵。空なら自動生成して `cmdb_data` ボリュームに保存 | `openssl rand -base64 48` の出力 |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google ログイン用の OAuth クライアント（導入手順 8）。空なら Google ログインは表示しない | 任意 |
+| `GOOGLE_ALLOWED_DOMAINS` | Google ログインを許可するドメイン（カンマ区切り）。空ならドメインを問わない（登録済みのメールアドレスだけ） | `example.co.jp` |
 | `TZ` | タイムゾーン | `Asia/Tokyo` |
 
 ### 2. （任意）Basic 認証ファイルの作成
@@ -267,6 +296,33 @@ docker compose up -d --force-recreate open-audit-cmdb
 
 CMDB のヘッダー帯右端が「編集できます（Open-AudIT 経由で保存）」になり、デバイス詳細に「編集」ボタン、一覧に行選択のチェックボックスが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
 
+### 7. CMDB の最初の管理者アカウントを作成
+
+CMDB はログインが必要です。最初の管理者だけはコマンドで作成し、以降のアカウントは画面（アカウント管理）から追加します。
+
+```bash
+docker compose exec open-audit-cmdb python -m app.manage create-user admin --role admin --display-name "管理者"
+```
+
+パスワード（10 文字以上）を 2 回入力すると作成されます。`https://<CMDB_DOMAIN>/` を開き、このユーザー名とパスワードでログインします。左のメニューの「アカウント管理」から、ほかの人のアカウント（管理者・編集者・閲覧者）を追加できます。
+
+* Google ログインも使う人には、アカウントに「Google ログイン用のメールアドレス」を登録します。パスワードを空にすると Google ログインだけのアカウントになります。
+* パスワードを忘れた場合：`docker compose exec open-audit-cmdb python -m app.manage set-password <ユーザー名>`
+
+### 8. （任意）Google ログインの設定
+
+1. [Google Cloud コンソール](https://console.cloud.google.com/) でプロジェクトを選び（なければ作成）、「API とサービス」→「OAuth 同意画面」を設定します。社内だけで使う場合は、Google Workspace の「内部」を選ぶと組織外の人は同意画面に進めません。
+2. 「API とサービス」→「認証情報」→「認証情報を作成」→「OAuth クライアント ID」を選び、種類は「ウェブ アプリケーション」にします。
+3. 「承認済みのリダイレクト URI」に `https://<CMDB_DOMAIN>/auth/google/callback` を追加して作成します。
+4. 表示されたクライアント ID とクライアント シークレットを `.env` の `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` に設定します。社内ドメインに限る場合は `GOOGLE_ALLOWED_DOMAINS` も設定します。
+5. CMDB コンテナを再作成します。
+
+```bash
+docker compose up -d --force-recreate open-audit-cmdb
+```
+
+ログイン画面に「Google アカウントでログイン」が表示されれば有効です。ログインできるのは、アカウント管理でメールアドレスを登録した人だけです。サーバーから `oauth2.googleapis.com` と `openidconnect.googleapis.com`（HTTPS）に接続できる必要があります。
+
 ## 監査スクリプトの運用方法（GUI 連携）
 
 `scripts/audit_linux.sh` はコンテナ内の `/usr/local/open-audit/other/audit_linux.sh` に読み取り専用でマウントされています。
@@ -312,6 +368,12 @@ docker compose up -d --build --force-recreate open-audit open-audit-cmdb
 
 `.env` は Git 管理外のため pull では変わりません。新しい設定項目は `.env.example` と見比べて追記します。
 
+**ログイン機能を追加した版（2026-12）へ更新する場合：** 更新後は CMDB にログインが必要になります。
+
+1. `.env` に `CMDB_SECRET_KEY`（任意）と、Google ログインを使う場合は `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_ALLOWED_DOMAINS` を追記し、CMDB の Basic 認証が不要なら `CMDB_ENABLE_BASIC_AUTH=false` にします。
+2. 上のコマンドで `open-audit` と `open-audit-cmdb` を再作成します（新しいボリューム `cmdb_data` が作られます）。
+3. 導入手順 7 のコマンドで最初の管理者を作成し、アカウント管理からほかの人のアカウントを追加します。
+
 ### `.env`（IP 制限やドメイン、CMDB 設定）を変更した場合
 
 ```bash
@@ -339,6 +401,7 @@ cd open-audit-cmdb
 pip install -r requirements.txt
 DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=cmdb_read DB_PASS=<パスワード> DB_NAME=openaudit \
 OA_BASE_URL=https://<DOMAIN> OA_PUBLIC_DIR=/path/to/open-audit/public \
+CMDB_DATA_DIR=./data CMDB_COOKIE_SECURE=false \
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -452,6 +515,12 @@ docker compose exec open-audit tail -n 50 /usr/local/open-audit/writable/logs/lo
 * **CMDB を更新した後、一覧が空になる・鉛筆ボタンが反応しない**
   * 旧版の CMDB は静的ファイルにキャッシュ指定がなく、ブラウザが更新前の JS をそのまま使っていたためです。現在はファイル内容のハッシュ付き URL で配信するため起きませんが、旧版から更新した直後は一度だけ **Ctrl + F5**（Mac は Cmd + Shift + R）で強制再読み込みしてください。
   * 確認：ページのソースで `devices_list.js?v=...` のように `?v=` が付いていれば新しい版です。
+* **CMDB にログインできない**
+  * `ユーザー名またはパスワードが正しくありません`：アカウントが無効になっていないか、`docker compose exec open-audit-cmdb python -m app.manage list-users` で確認します。パスワードは `set-password` で設定し直せます。
+  * `ログインの失敗が続いたため…`：15 分待つか、`docker compose restart open-audit-cmdb` で失敗回数をリセットします。
+  * `この Google アカウントは CMDB に登録されていません`：アカウント管理で、その人のアカウントに Google のメールアドレスを登録します。別の Google アカウントに結び付いている場合は、メールアドレスを一度変更して保存し直すと結び付けが外れます。
+  * Google の画面で `redirect_uri_mismatch`：Google Cloud の OAuth クライアントの「承認済みのリダイレクト URI」が `https://<CMDB_DOMAIN>/auth/google/callback` と一致しているか確認します。
+  * ログインしてもすぐログイン画面に戻る：HTTPS 以外でアクセスしていると Cookie が送られません。`https://<CMDB_DOMAIN>/` で開きます（開発用に HTTP で動かす場合は `CMDB_COOKIE_SECURE=false`）。
 * **CMDB で項目を保存するとエラーになる**
   * `Open-AudIT へのログインに失敗しました`：`.env` の `OA_API_USER` / `OA_API_PASS` を確認し、`docker compose up -d --force-recreate open-audit-cmdb` で再作成します。
   * `no permission` / `HTTP 403`：アカウントのロールが `org_admin` か、対象デバイスの組織が Orgs（またはその配下）に含まれているか確認します。

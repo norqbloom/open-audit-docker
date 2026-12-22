@@ -18,23 +18,37 @@
 </head>
 <body>
   <a class="visually-hidden-focusable cds-btn cds-btn--primary" href="#main">本文へ移動</a>
+  {% set current_user = request.state.user %}
   <header class="cds-header">
     <a class="cds-header__name" href="/devices">CMDB</a>
     <span class="cds-header__sub">Open-AudIT 連携</span>
+    {% if current_user %}
     <div class="cds-header__actions">
-      <span class="cds-header__sub">{% if edit_enabled() %}編集できます（Open-AudIT 経由で保存）{% else %}閲覧専用{% endif %}</span>
+      <span class="cds-header__sub">{{ current_user.label }}（{{ current_user.role_label }}）</span>
+      <a href="/account" class="cds-header__link">アカウント設定</a>
+      <form method="post" action="/logout" class="m-0">
+        <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+        <button type="submit" class="cds-header__link cds-header__button">ログアウト</button>
+      </form>
     </div>
+    {% endif %}
   </header>
 
   <div class="cds-shell">
+    {% if current_user %}
     <nav class="cds-side-nav" aria-label="メニュー">
       <div class="cds-side-nav__label cds-label-01">インベントリ</div>
       <a href="/devices"{% if request.url.path.startswith('/devices') %} class="active" aria-current="page"{% endif %}>デバイス</a>
+      {% if current_user.is_admin %}
+      <div class="cds-side-nav__label cds-label-01">管理</div>
+      <a href="/admin/users"{% if request.url.path.startswith('/admin/users') %} class="active" aria-current="page"{% endif %}>アカウント管理</a>
+      {% endif %}
       {% if oa_base_url %}
       <div class="cds-side-nav__label cds-label-01">外部</div>
       <a href="{{ oa_base_url }}/" target="_blank" rel="noopener">Open-AudIT を開く {{ icon('external-link') }}</a>
       {% endif %}
     </nav>
+    {% endif %}
 
     <main class="cds-content" id="main">
       {% block content %}{% endblock %}

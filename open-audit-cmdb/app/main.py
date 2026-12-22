@@ -6,6 +6,7 @@ import os
 import re
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -13,8 +14,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from starlette.middleware.sessions import SessionMiddleware
 
-from app import db, edits, ui, views
+from app import auth, db, edits, ui, views
 from app.oa_api import OpenAudITError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -39,6 +41,7 @@ if _oa_public:
             app.mount(f"/oa/{sub}", StaticFiles(directory=Path(_oa_public) / sub), name=f"oa_{sub}")
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+auth.init_db()
 
 
 @lru_cache(maxsize=64)
@@ -81,8 +84,52 @@ def icon(name: str, cls: str = "") -> Markup:
 templates.env.globals.update(
     icon=icon, static_url=static_url, oa_asset=OA_ASSET_BASE,
     status_indicator=ui.status_indicator, status_tag=ui.status_tag, environment_tag=ui.environment_tag,
-    cds_tag=ui.tag, cds_icon=ui.icon, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled
+    cds_tag=ui.tag, cds_icon=ui.icon, oa_base_url=OA_BASE_URL, edit_enabled=edits.edit_enabled,
+    csrf_token=auth.csrf_token, role_labels=auth.ROLES,
 )
+
+
+def _user(request: Request) -> "auth.User | None":
+    return getattr(request.state, "user", None)
+
+
+def _can_edit(request: Request) -> bool:
+    """Editing needs both the Open-AudIT API account and an admin or editor CMDB account."""
+    user = _user(request)
+    return edits.edit_enabled() and bool(user and user.can_edit)
+
+
+def _client_ip(request: Request) -> str:
+    # uvicorn runs with --proxy-headers for 127.0.0.1, so this is the browser's address.
+    return request.client.host if request.client else "-"
+
+
+# ---------------------------------------------------------------------------
+# Sign-in required everywhere except the sign-in pages, static files and /health
+# ---------------------------------------------------------------------------
+
+_PUBLIC_PATHS = ("/login", "/auth/google/", "/static/", "/health")
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    path = request.url.path
+    request.state.user = None
+    if path.startswith(_PUBLIC_PATHS):
+        if path.startswith("/login") or path.startswith("/auth/"):
+            request.state.user = await run_in_threadpool(auth.session_user, request)
+        return await call_next(request)
+    user = await run_in_threadpool(auth.session_user, request)
+    if user is None:
+        if path.startswith("/api/"):
+            return JSONResponse({"error": "ログインが必要です。ページを再読み込みしてください。"}, status_code=401)
+        target = path + (f"?{request.url.query}" if request.url.query else "")
+        return RedirectResponse(f"/login?{urlencode({'next': target})}", status_code=303)
+    request.state.user = user
+    if path.startswith("/admin") and not user.is_admin:
+        return templates.TemplateResponse(request=request, name="error.html", status_code=403,
+                                          context={"message": "この画面は管理者だけが使えます。"})
+    return await call_next(request)
 templates.env.filters["type_icon"] = views.type_icon
 
 
@@ -188,7 +235,7 @@ def devices_list(request: Request):
         {"key": k, "label": chip_labels.get(k, k), "value": v}
         for k, v in exact.items() if k not in dropdown_keys
     ]
-    can_edit = edits.edit_enabled()
+    can_edit = _can_edit(request)
     bulk_fields = [
         {**f.public(), "custom": f.is_custom} for f in edits.bulk_fields()
     ] if can_edit else []
@@ -254,7 +301,7 @@ def device_read(request: Request, device_id: int):
     detail = db.get_device_detail(device_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Device not found")
-    can_edit = edits.edit_enabled()
+    can_edit = _can_edit(request)
     page = views.build_device_page(detail, editable=can_edit)
     page["can_edit"] = can_edit
     return templates.TemplateResponse(request=request, name="device_read.html", context=page)
@@ -265,11 +312,9 @@ def device_read(request: Request, device_id: int):
 # ---------------------------------------------------------------------------
 
 def _actor(request: Request) -> str:
-    """Who made the change, for the CMDB log (Basic auth user from Apache, else client IP)."""
-    user = request.headers.get("x-remote-user", "").strip()
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    ip = forwarded or (request.client.host if request.client else "-")
-    return f"{user}@{ip}" if user and user != "(null)" else ip
+    """Who made the change, for the CMDB log: the signed-in CMDB user and their address."""
+    user = _user(request)
+    return f"{user.username if user else '-'}@{_client_ip(request)}"
 
 
 async def _edit_payload(request: Request) -> dict:
@@ -280,6 +325,8 @@ async def _edit_payload(request: Request) -> dict:
     """
     if not edits.edit_enabled():
         raise HTTPException(status_code=403, detail="編集機能は無効です（OA_API_USER / OA_API_PASS が未設定）。")
+    if not _can_edit(request):
+        raise HTTPException(status_code=403, detail="このアカウントは閲覧者のため編集できません。")
     if request.headers.get("x-requested-with") != "cmdb":
         raise HTTPException(status_code=403, detail="Invalid request.")
     origin = request.headers.get("origin")
@@ -339,3 +386,263 @@ async def bulk_update_fields(request: Request):
         "unchanged": len(result.unchanged),
         "failed": [{"id": k, "error": v} for k, v in result.failed.items()],
     }
+
+
+# ---------------------------------------------------------------------------
+# Sign-in, sign-out and the user's own account
+# ---------------------------------------------------------------------------
+
+def _safe_next(target: str | None) -> str:
+    """Only local paths are allowed as a post-login destination (no open redirect)."""
+    target = (target or "").strip()
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
+        return "/devices"
+    return target
+
+
+def _login_page(request: Request, error: str = "", username: str = "", status: int = 200, next_url: str = ""):
+    return templates.TemplateResponse(
+        request=request, name="login.html", status_code=status,
+        context={"error": error, "username": username, "google_enabled": auth.google_enabled(),
+                 "next": _safe_next(next_url or request.query_params.get("next"))},
+    )
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_form(request: Request):
+    if _user(request):
+        return RedirectResponse(_safe_next(request.query_params.get("next")), status_code=303)
+    return _login_page(request, error=request.session.pop("login_error", ""))
+
+
+@app.post("/login")
+async def login_submit(request: Request):
+    form = await request.form()
+    next_url = _safe_next(form.get("next"))
+    if not auth.check_csrf(request, form.get("csrf")):
+        return _login_page(request, "画面の有効期限が切れました。もう一度ログインしてください。", status=400,
+                           next_url=next_url)
+    username = str(form.get("username") or "")
+    try:
+        user = await run_in_threadpool(auth.authenticate, username, str(form.get("password") or ""),
+                                       _client_ip(request))
+    except auth.LoginError as exc:
+        return _login_page(request, str(exc), username, status=401, next_url=next_url)
+    auth.start_session(request, user)
+    return RedirectResponse(next_url, status_code=303)
+
+
+@app.get("/auth/google/login")
+def google_login(request: Request):
+    if not auth.google_enabled():
+        raise HTTPException(status_code=404)
+    request.session["login_next"] = _safe_next(request.query_params.get("next"))
+    return RedirectResponse(auth.google_authorize_url(request), status_code=303)
+
+
+@app.get("/auth/google/callback")
+async def google_callback(request: Request):
+    if not auth.google_enabled():
+        raise HTTPException(status_code=404)
+    next_url = _safe_next(request.session.pop("login_next", None))
+    if request.query_params.get("error"):
+        request.session["login_error"] = "Google ログインがキャンセルされました。"
+        return RedirectResponse("/login", status_code=303)
+    try:
+        user = await run_in_threadpool(
+            auth.google_finish, request, request.query_params.get("code", ""),
+            request.query_params.get("state", ""), _client_ip(request),
+        )
+    except auth.LoginError as exc:
+        request.session["login_error"] = str(exc)
+        return RedirectResponse("/login", status_code=303)
+    auth.start_session(request, user)
+    return RedirectResponse(next_url, status_code=303)
+
+
+@app.post("/logout")
+async def logout(request: Request):
+    form = await request.form()
+    if auth.check_csrf(request, form.get("csrf")):
+        user = _user(request)
+        logging.getLogger("cmdb.auth").info("sign-out: user=%s", user.username if user else "-")
+        auth.end_session(request)
+    return RedirectResponse("/login", status_code=303)
+
+
+def _account_page(request: Request, message: str = "", error: str = "", status: int = 200):
+    return templates.TemplateResponse(
+        request=request, name="account.html", status_code=status,
+        context={"message": message, "error": error, "google_enabled": auth.google_enabled(),
+                 "min_password": auth.MIN_PASSWORD_LENGTH},
+    )
+
+
+@app.get("/account", response_class=HTMLResponse)
+def account(request: Request):
+    return _account_page(request, message=request.session.pop("flash", ""))
+
+
+@app.post("/account/password")
+async def account_password(request: Request):
+    form = await request.form()
+    user = _user(request)
+    if not auth.check_csrf(request, form.get("csrf")):
+        return _account_page(request, error="画面の有効期限が切れました。もう一度お試しください。", status=400)
+    current, new, confirm = (str(form.get(k) or "") for k in ("current", "new", "confirm"))
+    if user.has_password:
+        try:
+            await run_in_threadpool(auth.authenticate, user.username, current, _client_ip(request))
+        except auth.LoginError:
+            return _account_page(request, error="今のパスワードが正しくありません。", status=400)
+    if new != confirm:
+        return _account_page(request, error="新しいパスワードと確認用が一致しません。", status=400)
+    try:
+        await run_in_threadpool(auth.set_password, user.id, new)
+    except auth.AccountError as exc:
+        return _account_page(request, error=str(exc), status=400)
+    logging.getLogger("cmdb.auth").info("password changed by self: user=%s", user.username)
+    auth.start_session(request, auth.get_user(user.id))  # other sessions are signed out
+    request.session["flash"] = "パスワードを変更しました。ほかの端末のログインは解除されました。"
+    return RedirectResponse("/account", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Account administration (admins only; the middleware checks the role for /admin)
+# ---------------------------------------------------------------------------
+
+_admin_log = logging.getLogger("cmdb.auth")
+
+
+def _users_page(request: Request, error: str = "", status: int = 200):
+    return templates.TemplateResponse(
+        request=request, name="admin_users.html", status_code=status,
+        context={"users": auth.list_users(), "message": request.session.pop("flash", ""), "error": error,
+                 "google_enabled": auth.google_enabled()},
+    )
+
+
+def _user_form(request: Request, target: "auth.User | None", values: dict | None = None, error: str = "",
+               status: int = 200):
+    return templates.TemplateResponse(
+        request=request, name="admin_user_form.html", status_code=status,
+        context={"target": target, "values": values or {}, "error": error, "google_enabled": auth.google_enabled(),
+                 "min_password": auth.MIN_PASSWORD_LENGTH, "message": request.session.pop("flash", "")},
+    )
+
+
+@app.get("/admin/users", response_class=HTMLResponse)
+def admin_users(request: Request):
+    return _users_page(request)
+
+
+@app.get("/admin/users/new", response_class=HTMLResponse)
+def admin_user_new(request: Request):
+    return _user_form(request, None, {"role": "viewer"})
+
+
+@app.post("/admin/users/new")
+async def admin_user_create(request: Request):
+    form = await request.form()
+    values = {k: str(form.get(k) or "") for k in ("username", "display_name", "email", "role")}
+    if not auth.check_csrf(request, form.get("csrf")):
+        return _user_form(request, None, values, "画面の有効期限が切れました。もう一度お試しください。", 400)
+    password, confirm = str(form.get("password") or ""), str(form.get("confirm") or "")
+    if password != confirm:
+        return _user_form(request, None, values, "パスワードと確認用が一致しません。", 400)
+    try:
+        created = await run_in_threadpool(auth.create_user, values["username"], values["role"],
+                                          values["display_name"], values["email"], password or None)
+    except auth.AccountError as exc:
+        return _user_form(request, None, values, str(exc), 400)
+    _admin_log.info("account created by %s: user=%s role=%s", _actor(request), created.username, created.role)
+    request.session["flash"] = f"アカウント「{created.username}」を作成しました。"
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+def _target(user_id: int) -> "auth.User":
+    target = auth.get_user(user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="アカウントが見つかりません。")
+    return target
+
+
+@app.get("/admin/users/{user_id:int}", response_class=HTMLResponse)
+def admin_user_edit(request: Request, user_id: int):
+    target = _target(user_id)
+    return _user_form(request, target, {"display_name": target.display_name, "email": target.email or "",
+                                        "role": target.role, "active": target.active})
+
+
+@app.post("/admin/users/{user_id:int}")
+async def admin_user_update(request: Request, user_id: int):
+    target = _target(user_id)
+    form = await request.form()
+    values = {k: str(form.get(k) or "") for k in ("display_name", "email", "role")}
+    values["active"] = form.get("active") == "1"
+    if not auth.check_csrf(request, form.get("csrf")):
+        return _user_form(request, target, values, "画面の有効期限が切れました。もう一度お試しください。", 400)
+    try:
+        updated = await run_in_threadpool(
+            lambda: auth.update_user(user_id, display_name=values["display_name"], email=values["email"],
+                                     role=values["role"], active=values["active"], acting_user_id=_user(request).id))
+    except auth.AccountError as exc:
+        return _user_form(request, target, values, str(exc), 400)
+    _admin_log.info("account updated by %s: user=%s role=%s active=%s", _actor(request), updated.username,
+                    updated.role, updated.active)
+    request.session["flash"] = f"アカウント「{updated.username}」を更新しました。"
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+@app.post("/admin/users/{user_id:int}/password")
+async def admin_user_password(request: Request, user_id: int):
+    target = _target(user_id)
+    form = await request.form()
+    values = {"display_name": target.display_name, "email": target.email or "", "role": target.role,
+              "active": target.active}
+    if not auth.check_csrf(request, form.get("csrf")):
+        return _user_form(request, target, values, "画面の有効期限が切れました。もう一度お試しください。", 400)
+    remove = form.get("remove") == "1"
+    password, confirm = str(form.get("password") or ""), str(form.get("confirm") or "")
+    if not remove and password != confirm:
+        return _user_form(request, target, values, "パスワードと確認用が一致しません。", 400)
+    try:
+        await run_in_threadpool(auth.set_password, user_id, None if remove else password)
+    except auth.AccountError as exc:
+        return _user_form(request, target, values, str(exc), 400)
+    _admin_log.info("password %s by %s: user=%s", "removed" if remove else "reset", _actor(request), target.username)
+    if user_id == _user(request).id:
+        auth.start_session(request, auth.get_user(user_id))
+    request.session["flash"] = (f"「{target.username}」のパスワードを外しました。" if remove
+                                else f"「{target.username}」のパスワードを設定しました。")
+    return RedirectResponse(f"/admin/users/{user_id}", status_code=303)
+
+
+@app.post("/admin/users/{user_id:int}/delete")
+async def admin_user_delete(request: Request, user_id: int):
+    target = _target(user_id)
+    form = await request.form()
+    if not auth.check_csrf(request, form.get("csrf")):
+        return _users_page(request, "画面の有効期限が切れました。もう一度お試しください。", 400)
+    if form.get("confirm_username") != target.username:
+        return _user_form(request, target, {"display_name": target.display_name, "email": target.email or "",
+                                            "role": target.role, "active": target.active},
+                          "削除するには、確認欄にユーザー名を正しく入力してください。", 400)
+    try:
+        await run_in_threadpool(auth.delete_user, user_id, _user(request).id)
+    except auth.AccountError as exc:
+        return _users_page(request, str(exc), 400)
+    _admin_log.info("account deleted by %s: user=%s", _actor(request), target.username)
+    request.session["flash"] = f"アカウント「{target.username}」を削除しました。"
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+# Added last so it runs first: every middleware above can use request.session.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=auth.secret_key(),
+    session_cookie="cmdb_session",
+    max_age=auth.SESSION_MAX_AGE,
+    same_site="lax",
+    https_only=auth.cookie_secure(),
+)

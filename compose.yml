@@ -73,6 +73,15 @@ services:
       OA_API_HOST: ${DOMAIN}
       OA_API_USER: ${OA_API_USER:-}
       OA_API_PASS: ${OA_API_PASS:-}
+      # ログイン機能（アカウントは cmdb_data ボリュームの SQLite に保存）
+      CMDB_DATA_DIR: /data
+      CMDB_SECRET_KEY: ${CMDB_SECRET_KEY:-}
+      CMDB_PUBLIC_URL: https://${CMDB_DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_ALLOWED_DOMAINS: ${GOOGLE_ALLOWED_DOMAINS:-}
+    volumes:
+      - cmdb_data:/data
 
   certbot:
     image: certbot/certbot:latest
@@ -104,6 +113,7 @@ services:
       - oa_custom_images:/mnt/volumes/custom_images:ro
       - ./scripts:/mnt/volumes/scripts:ro
       - certbot_conf:/mnt/volumes/letsencrypt:ro
+      - cmdb_data:/mnt/volumes/cmdb_data:ro
     entrypoint: ["/usr/local/bin/db-backup.sh"]
 
 volumes:
@@ -113,3 +123,4 @@ volumes:
   oa_attachments:
   oa_writable:
   oa_custom_images:
+  cmdb_data:
