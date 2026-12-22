@@ -347,8 +347,9 @@ table.cds-table, .cds-table-wrap table.dataTable {
 
 /* DataTables 2 controls restyled as Carbon pagination */
 div.dt-container { font-size: 14px; }
-div.dt-container .dt-layout-row { margin: 0 !important; }
-div.dt-container .dt-layout-row:last-child {
+/* DataTables' Bootstrap 5 integration lays its rows out as Bootstrap .row / .col */
+div.dt-container > .row { margin: 0 !important; --bs-gutter-x: 0; }
+div.dt-container > .row:last-child:not(.dt-layout-table) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -356,7 +357,7 @@ div.dt-container .dt-layout-row:last-child {
   background: var(--cds-layer-01);
   border-top: 1px solid var(--cds-border-subtle-01);
 }
-div.dt-container .dt-layout-cell { padding: 0 !important; }
+div.dt-container > .row > div { padding: 0 !important; }
 div.dt-container .dt-length, div.dt-container .dt-info { display: inline-flex; align-items: center; gap: var(--cds-spacing-03); padding: 0 var(--cds-spacing-05); min-height: var(--cds-size-lg); color: var(--cds-text-primary); }
 div.dt-container .dt-info { border-left: 1px solid var(--cds-border-subtle-01); }
 div.dt-container .dt-length select { border: 0; background-color: transparent; height: var(--cds-size-lg); border-radius: 0; }
@@ -396,7 +397,7 @@ div.dt-container .dt-search input { border-radius: 0; }
 .form-check-input:indeterminate { background-color: var(--cds-text-primary); border-color: var(--cds-text-primary); }
 
 /* DataTables search box above long component tables */
-div.dt-container .dt-layout-row:first-child { padding: 0 var(--cds-spacing-05) var(--cds-spacing-04); }
+div.dt-container > .row:first-child:not(.dt-layout-table) { padding: 0 var(--cds-spacing-05) var(--cds-spacing-04); }
 div.dt-container .dt-search { display: flex; justify-content: flex-end; }
 div.dt-container .dt-search input.form-control {
   height: var(--cds-size-md);
@@ -503,3 +504,9 @@ div.dt-container .dt-length select.form-select { box-shadow: none; }
 .cds-btn--block { width: 100%; justify-content: space-between; }
 .cds-btn--danger { background: var(--cds-support-error); color: var(--cds-text-on-color); }
 .cds-btn--danger:hover { background: var(--cds-tag-red-text); color: var(--cds-text-on-color); }
+
+/* Long tables: only the table scrolls sideways; the toolbar above and the pagination below stay
+   the full width of the tile (pagination controls at its right edge). */
+.cds-table-wrap:has(> .dt-container) { overflow: visible; }
+.cds-table-wrap .dt-container > .dt-layout-table { margin-top: 0 !important; }
+.cds-table-wrap .dt-container > .dt-layout-table > div { overflow-x: auto; }
