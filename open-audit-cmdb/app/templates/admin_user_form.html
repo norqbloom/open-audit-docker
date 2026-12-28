@@ -27,8 +27,8 @@
     {{ cds.text_input('confirm', 'パスワード（確認）', '', 'password', attrs='autocomplete="new-password"') }}
     {% endif %}
     <div class="cmdb-form-actions">
-      <a class="cds--btn cds--btn--ghost" href="/admin/users">キャンセル</a>
-      <button type="submit" class="cds--btn cds--btn--primary">{% if target %}変更を保存{% else %}アカウントを作成{% endif %}</button>
+      <cds-button kind="ghost" href="/admin/users" link-role="link">キャンセル</cds-button>
+      <cds-button type="submit">{% if target %}変更を保存{% else %}アカウントを作成{% endif %}</cds-button>
     </div>
   </form>
 </section>
@@ -42,9 +42,9 @@
     {{ cds.text_input('password', '新しいパスワード', '', 'password', min_password ~ ' 文字以上', id='f-reset-password', attrs='autocomplete="new-password"') }}
     {{ cds.text_input('confirm', '新しいパスワード（確認）', '', 'password', id='f-reset-confirm', attrs='autocomplete="new-password"') }}
     <div class="cmdb-form-actions">
-      <button type="submit" class="cds--btn cds--btn--tertiary">パスワードを設定</button>
+      <cds-button type="submit" kind="tertiary">パスワードを設定</cds-button>
       {% if target.has_password and target.email %}
-      <button type="submit" name="remove" value="1" class="cds--btn cds--btn--ghost">パスワードを外す（Google ログインのみにする）</button>
+      <cds-button type="submit" name="remove" value="1" kind="ghost">パスワードを外す（Google ログインのみにする）</cds-button>
       {% endif %}
     </div>
   </form>
@@ -57,7 +57,7 @@
     <p class="cmdb-muted">削除すると元に戻せません。一時的に止めるだけなら、上の「有効」のチェックを外してください。</p>
     <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
     {{ cds.text_input('confirm_username', '確認のため、ユーザー名「' ~ target.username ~ '」を入力', '', attrs='autocomplete="off" autocapitalize="none" spellcheck="false"') }}
-    <div class="cmdb-form-actions"><button type="submit" class="cds--btn cds--btn--danger">アカウントを削除</button></div>
+    <div class="cmdb-form-actions"><cds-button type="submit" kind="danger">アカウントを削除</cds-button></div>
   </form>
 </section>
 {% endif %}

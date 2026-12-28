@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% import "_cds.html" as cds %}
+{#- Legacy macros under their own name: base.html imports the new _cds.html as "cds". -#}
+{% import "_cds_legacy.html" as cds_legacy %}
 {% block title %}デバイス{% endblock %}
 
 {% block content %}
-{{ cds.page_header('デバイス', [('インベントリ', None)]) }}
+{{ cds_legacy.page_header('デバイス', [('インベントリ', None)]) }}
 
 <form id="filter-form" method="get" action="/devices" class="cmdb-filter-grid" aria-label="絞り込み">
   {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
@@ -37,7 +38,7 @@
     </div>
   </div>
   {% else %}
-  {{ cds.text_input(cf.key, cf.name, filters.get(cf.key, ''), id='filter-' ~ cf.key, attrs='placeholder="部分一致（Enter で適用）"') }}
+  {{ cds_legacy.text_input(cf.key, cf.name, filters.get(cf.key, ''), id='filter-' ~ cf.key, attrs='placeholder="部分一致（Enter で適用）"') }}
   {% endif %}
   {% endfor %}
 </form>
@@ -83,7 +84,7 @@
           <span class="cds--popover-content">
             <span class="cds--label">表示する列</span>
             {% for c in columns if c.key != 'icon' %}
-            {{ cds.checkbox('col_' ~ c.key, c.label, id='col_' ~ c.key, attrs='data-column="' ~ c.key ~ '"') }}
+            {{ cds_legacy.checkbox('col_' ~ c.key, c.label, id='col_' ~ c.key, attrs='data-column="' ~ c.key ~ '"') }}
             {% endfor %}
             <button type="button" class="cds--btn cds--btn--ghost cds--btn--sm" id="columns-reset">標準に戻す</button>
           </span>
@@ -96,7 +97,7 @@
     <table id="devices-table" class="cds--data-table cds--data-table--lg cds--data-table--sort cmdb-table">
       <thead>
         <tr>
-          {% if can_edit %}<th class="cds--table-column-checkbox cmdb-select-cell" scope="col">{{ cds.checkbox('select_all', 'このページをすべて選択', id='select-all', hide_label=True) }}</th>{% endif %}
+          {% if can_edit %}<th class="cds--table-column-checkbox cmdb-select-cell" scope="col">{{ cds_legacy.checkbox('select_all', 'このページをすべて選択', id='select-all', hide_label=True) }}</th>{% endif %}
           {% for c in columns %}
           <th scope="col" data-key="{{ c.key }}"{% if c.orderable %} aria-sort="none"{% endif %}>
             {% if c.orderable %}
@@ -158,7 +159,7 @@
         <label class="cds--label" for="bulk-value">値</label>
         <div id="bulk-value-wrap" class="cmdb-stack cmdb-stack--sm"></div>
       </div>
-      <div id="bulk-confirm" class="cmdb-hidden">{{ cds.notification('warning', '確認してください', '') }}</div>
+      <div id="bulk-confirm" class="cmdb-hidden">{{ cds_legacy.notification('warning', '確認してください', '') }}</div>
       <div class="cmdb-field-error" id="bulk-error" style="white-space: pre-line;"></div>
     </div>
     <div class="cds--modal-footer cds--btn-set">

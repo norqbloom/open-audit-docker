@@ -1,6 +1,6 @@
 # Open-AudIT Docker Environment (with CMDB Web UI)
 
-Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + IBM Carbon Design System v11 の公式スタイル（デザインシステム「CMDB Console」）+ DataTables）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
+Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築・運用し、あわせて独自 Web UI（`open-audit-cmdb`：FastAPI + IBM Carbon Design System v11（`@carbon/web-components` と `@carbon/styles`、デザインシステム「CMDB Console」）+ DataTables）からインベントリおよびカスタムフィールドを高速に閲覧・絞り込みできるリポジトリです。
 
 `.env` によるドメイン・アクセス制御の一元管理、Let's Encrypt によるマルチドメイン HTTPS 化、日次バックアップ、および Rocky Linux 対応済みの監査スクリプト（GUI ダウンロード連携）を備えています。
 
@@ -15,7 +15,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS` で個別にアクセス制御できます。
   * **ログインとアカウント管理:** CMDB 独自のアカウント（管理者・編集者・閲覧者）でログインします。ユーザー名とパスワードのほか、管理者が登録したメールアドレスの Google アカウントでもログインできます（Google SSO、任意）。管理者は画面からアカウントを追加・変更・無効化・削除できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
-  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のスタイル（`@carbon/styles`）とマークアップをそのまま使っています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
+  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・ボタン・入力欄・選択欄・チェックボックス・通知は `@carbon/web-components` の `<cds-*>` タグ、表・タブ・タグ・タイル・パンくず・ページ送りなどはデザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
@@ -41,6 +41,7 @@ open-audit-docker/
 ├── compose.yml                     # Docker Compose 定義（5コンテナ構成）
 ├── db-backup.sh                    # 日次バックアップ実行スクリプト
 ├── init-letsencrypt.sh             # Let's Encrypt 初回SSL証明書取得スクリプト（マルチドメイン対応）
+├── .claude/skills/cmdb-design-system/  # Claude Code 用のデザインシステム「CMDB Console」の写し（正本は claude.ai。画面を作る・直すときの決まり）
 ├── auth/                           # Basic認証用 .htpasswd 配置ディレクトリ
 ├── backups/                        # バックアップ出力先ディレクトリ
 ├── open-audit/
@@ -51,7 +52,7 @@ open-audit-docker/
 ├── open-audit-cmdb/
 │   ├── Dockerfile                  # FastAPI + uvicorn イメージ定義
 │   ├── requirements.txt            # Python 依存パッケージ
-│   ├── carbon/                     # Carbon の CSS を作るための SCSS（使う部品の選択）と作り方
+│   ├── carbon/                     # Carbon の CSS（carbon.scss）と Web Components（web-components.js）を作るための設定と手順（バージョン固定の package.json）
 │   └── app/
 │       ├── main.py                 # ルーティング（一覧・詳細・DataTables API・CSV 出力）
 │       ├── db.py                   # MariaDB Read-Only 接続・検索/詳細取得クエリ
@@ -62,7 +63,7 @@ open-audit-docker/
 │       ├── edits.py                # デバイス情報・カスタムフィールド編集の入力チェック・一括更新
 │       ├── auth.py                 # ログイン・アカウント（SQLite）・権限・セッション・Google SSO
 │       ├── manage.py               # アカウント管理 CLI（最初の管理者の作成、パスワード再設定など）
-│       ├── templates/              # Jinja2 テンプレート（一覧・詳細・ログイン・アカウント設定・アカウント管理、_cds.html は Carbon 部品のマクロ）
+│       ├── templates/              # Jinja2 テンプレート（一覧・詳細・ログイン・アカウント設定・アカウント管理、_cds.html は Carbon 部品のマクロ、_cds_legacy.html は一覧だけが使う移行前のマクロ）
 │       └── static/                 # CSS・JS・同梱ライブラリ（vendor/README.md にライセンス一覧）
 └── scripts/
     └── audit_linux.sh              # Rocky Linux 対応済み監査スクリプト原本（GUI連携用）
@@ -86,8 +87,8 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 | 項目 | 内容 |
 | --- | --- |
-| 技術 | FastAPI + Jinja2、Carbon Design System v11 の公式 CSS（`@carbon/styles` 1.122 から使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント（すべて同梱、CDN 不使用）。Carbon の Web Components・React 版はビルド環境が要るため使わず、HTML に Carbon のクラスを付けて組み立て、動き（モーダル・ポップオーバー・タブ・一括操作バー）は小さな JS で付けています |
-| デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース、ヘッダー帯だけ Gray 100）。トークン（色・文字・余白・サイズ）は Carbon の CSS 変数 `--cds-*`。`app/static/css/cmdb.css` は CMDB 固有の配置だけを持つ。状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js`。部品を足すときは `carbon/carbon.scss` に Carbon の部品を追加して CSS を作り直す（`carbon/README.md`） |
+| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台とまだ移行していない部品。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。モーダル・ポップオーバー・タブ・一括操作バーなど、まだ `cds--` の HTML の部品の動きは小さな JS で付けている |
+| デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース、ヘッダー帯だけ Gray 100）。トークン（色・文字・余白・サイズ）は Carbon の CSS 変数 `--cds-*`。`app/static/css/cmdb.css` は CMDB 固有の配置だけを持つ。状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js`。部品の書き方と確認項目は `.claude/skills/cmdb-design-system/`（正本の写し）に従う。部品を足すときは `carbon/web-components.js` か `carbon/carbon.scss` に追加して作り直す（`carbon/README.md`） |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
 | 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`CMDB_ALLOWED_IPS`。Basic 認証は任意で、ログイン機能があるため通常は不要） |
@@ -98,7 +99,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 ### 画面
 
-共通の骨格（UI シェル）：Carbon の UI シェル。黒いヘッダー帯（48px、右にログイン中の名前・アカウント設定・ログアウト）、左に幅 256px のサイドナビ（デバイス / アカウント管理（管理者のみ）/ Open-AudIT を開く）、本文は背景 `#f4f4f4` の上に白いタイルを並べる。角丸なし、枠線ではなく面の色の違いで区切る。書体は IBM Plex Sans JP、IP・ホスト名・FQDN・シリアル・MAC・UUID は IBM Plex Mono。画面幅 1056px 未満ではサイドナビを隠し、ヘッダー左のメニューボタンで開く。
+共通の骨格（UI シェル）：Carbon の UI シェル（`<cds-header>`・`<cds-side-nav>`、`base.html`）。黒いヘッダー帯（48px、右にログイン中の名前・アカウント設定・ログアウト）、左に幅 256px のサイドナビ（デバイス / アカウント管理（管理者のみ）/ Open-AudIT を開く）、本文は背景 `#f4f4f4` の上に白いタイルを並べる。角丸なし、枠線ではなく面の色の違いで区切る。書体は IBM Plex Sans JP、IP・ホスト名・FQDN・シリアル・MAC・UUID は IBM Plex Mono。画面幅 1056px 未満ではサイドナビを隠し、ヘッダー左のメニューボタンで開く。
 
 * **デバイス一覧（`/devices`）**
   * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。選ぶとすぐ反映。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件はチップで表示し、× で外せる。
@@ -134,6 +135,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 * **アカウント管理（管理者）:** アカウントの追加（ユーザー名・表示名・Google 用メールアドレス・権限・パスワード）、変更、有効・無効、パスワードの再設定・削除（Google のみにする）、アカウントの削除（ユーザー名の入力で確認）。有効な管理者が 0 人になる変更と、自分自身の無効化・削除はできない。
 * **アカウント設定（全員）:** `/account` で自分の情報の確認とパスワードの変更。
 * **CSRF 対策:** ログイン・ログアウト・アカウント関係のフォームはセッションごとのトークンを確認。編集 API は従来どおり `X-Requested-With` ヘッダー・JSON・同一 Origin を確認。
+* **フォームの入力チェック:** 必須の欄が空なら、送信前にその欄へ移動して「〇〇を入力してください。」と出す（ログイン画面を除く）。パスワードの長さ（10 文字以上）・メールアドレスの形式・ユーザー名の文字種はサーバー側で確かめ、結果はページ上部の通知に出す。フォームはマウス・Enter・Space のどれでも送信でき、日本語変換を確定する Enter では送信しない（`<cds-button>`・`<cds-text-input>` だけでは送信されないため、`app/static/js/cmdb.js` の共通処理で送信）。
 * **記録:** ログイン（成功・失敗）、ログアウト、パスワード変更、アカウントの追加・変更・削除を `cmdb.auth` ロガーに記録（`docker compose logs open-audit-cmdb | grep cmdb.auth`）。
 * **CLI:** `docker compose exec open-audit-cmdb python -m app.manage <コマンド>`。`create-user`（アカウント作成）、`set-password`（パスワード再設定）、`set-active`（有効・無効）、`list-users`（一覧）。
 

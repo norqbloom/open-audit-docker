@@ -4,7 +4,7 @@
 
 {% block content %}
 {% call cds.page_header('アカウント管理', [('管理', None)]) %}
-<a class="cds--btn cds--btn--primary" href="/admin/users/new">アカウントを追加</a>
+<cds-button href="/admin/users/new" link-role="link">アカウントを追加</cds-button>
 {% endcall %}
 {{ cds.messages(message, error) }}
 {% if not google_enabled %}

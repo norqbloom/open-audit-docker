@@ -26,28 +26,26 @@ window.cmdb = (function () {
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[ch]);
 
-  // ---- Toast notification (Carbon, low contrast) ----
-  const TOAST_ICONS = {
-    success: '<svg focusable="false" aria-hidden="true" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" class="cds--toast-notification__icon"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2ZM14,21.5908l-5-5L10.5906,15,14,18.4092,21.41,11l1.5957,1.5859Z"/></svg>',
-    error: '<svg focusable="false" aria-hidden="true" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" class="cds--toast-notification__icon"><path d="M16,2C8.2,2,2,8.2,2,16s6.2,14,14,14s14-6.2,14-14S23.8,2,16,2z M21.4,23L16,17.6L10.6,23L9,21.4l5.4-5.4L9,10.6L10.6,9l5.4,5.4L21.4,9l1.6,1.6L17.6,16l5.4,5.4L21.4,23z"/></svg>',
-    warning: '<svg focusable="false" aria-hidden="true" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" class="cds--toast-notification__icon"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm-1.125,6h2.25V19h-2.25ZM16,25a1.5,1.5,0,1,1,1.5-1.5A1.5,1.5,0,0,1,16,25Z"/></svg>',
-  };
-  let toastTimer = null;
+  // ---- Toast notification (<cds-toast-notification>, design system "CMDB Console": Toast) ----
   function toast(message, kind) {
-    const el = document.getElementById("cmdb-toast");
-    if (!el) {
+    const region = document.getElementById("cmdb-toast-region");
+    if (!region) {
       window.alert(message);
       return;
     }
-    const type = kind === "error" ? "error" : kind === "warning" ? "warning" : "success";
-    el.className = `cds--toast-notification cds--toast-notification--low-contrast cds--toast-notification--${type}`;
+    const type = kind === "error" ? "error" : kind === "warning" ? "warning-alt" : "success";
+    const el = document.createElement("cds-toast-notification");
+    el.setAttribute("kind", type);
+    el.setAttribute("low-contrast", "");
     el.setAttribute("role", type === "error" ? "alert" : "status");
-    el.querySelector(".cmdb-toast-icon").innerHTML = TOAST_ICONS[type];
-    el.querySelector(".cds--toast-notification__title").textContent = message;
-    el.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, type === "error" ? 8000 : 4000);
-    el.querySelector(".cds--toast-notification__close-button").onclick = () => { el.hidden = true; };
+    el.setAttribute("aria-label", "通知を閉じる");
+    el.setAttribute("timeout", type === "error" ? "8000" : "4000");
+    const title = document.createElement("span");
+    title.slot = "title";
+    title.textContent = message;
+    el.append(title);
+    el.addEventListener("cds-notification-closed", () => el.remove());
+    region.replaceChildren(el);
   }
 
   // ---- Modal: native <dialog> (focus trap, Esc) with Carbon modal styles ----
@@ -93,15 +91,57 @@ window.cmdb = (function () {
     });
   });
 
-  // ---- Side nav toggle on narrow screens ----
-  document.addEventListener("DOMContentLoaded", () => {
-    const toggle = document.querySelector(".cmdb-menu-toggle");
-    const nav = document.getElementById("side-nav");
-    if (!toggle || !nav) return;
-    toggle.addEventListener("click", () => {
-      const open = nav.classList.toggle("cds--side-nav--expanded");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      toggle.setAttribute("aria-label", open ? "メニューを閉じる" : "メニューを開く");
+  // ---- Forms: cds-button / cds-text-input do not submit the surrounding <form> by themselves ----
+  // (design system "CMDB Console": TextInput, "フォームの送信"; checked with @carbon/web-components 2.70.0)
+  function submitForm(form, button) {
+    if (!form.noValidate) {
+      const fields = [...form.querySelectorAll("cds-text-input")];
+      const invalid = fields.filter((field) => !field.disabled && !field.checkValidity());
+      if (invalid.length) {
+        invalid[0].focus();
+        return;
+      }
+    }
+    // A native button carries the name/value of the pressed button and fires the submit event.
+    const submitter = document.createElement("button");
+    submitter.type = "submit";
+    submitter.hidden = true;
+    if (button.getAttribute("name")) {
+      submitter.name = button.getAttribute("name");
+      submitter.value = button.getAttribute("value") || "";
+    }
+    form.append(submitter);
+    form.requestSubmit(submitter);
+    submitter.remove();
+  }
+
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest('cds-button[type="submit"]');
+    if (!button || button.disabled || e.defaultPrevented) return;
+    const form = button.closest("form");
+    if (form) submitForm(form, button);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    // isComposing: Enter that only confirms Japanese input must not submit.
+    if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
+    if (e.composedPath()[0].tagName !== "INPUT") return;
+    const field = e.target.closest("cds-text-input");
+    const form = field && field.closest("form");
+    const button = form && form.querySelector('cds-button[type="submit"]');
+    if (button && !button.disabled) submitForm(form, button);
+  });
+
+  // cds-text-input does not pass autocapitalize / spellcheck to its inner <input> (2.70.0), so a
+  // user name would start with a capital letter on phones. Copy them over once it has rendered.
+  customElements.whenDefined("cds-text-input").then(() => {
+    document.querySelectorAll("cds-text-input[autocapitalize], cds-text-input[spellcheck]").forEach(async (field) => {
+      await field.updateComplete;
+      const input = field.shadowRoot && field.shadowRoot.querySelector("input");
+      if (!input) return;
+      ["autocapitalize", "spellcheck"].forEach((name) => {
+        if (field.hasAttribute(name)) input.setAttribute(name, field.getAttribute(name));
+      });
     });
   });
 

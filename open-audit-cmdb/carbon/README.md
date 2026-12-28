@@ -1,18 +1,43 @@
-# Carbon styles for the CMDB
+# Carbon styles and web components for the CMDB
 
-`carbon.scss` selects the Carbon Design System v11 components the CMDB uses (g10 theme, `cds`
-prefix, IBM Plex Sans JP first, no web-font loading). The compiled result is committed as
-`../app/static/vendor/carbon/carbon.min.css`, so building the Docker image needs no Node.js.
+The CMDB is built with the Carbon Design System v11 (design system "CMDB Console"):
 
-Rebuild after adding a component to `carbon.scss` or updating Carbon:
+- `carbon.scss` selects the `@carbon/styles` components (g10 theme, `cds` prefix, IBM Plex Sans JP first,
+  no web-font loading). It is the base of every page (colours, type, theme) and styles the components
+  that are still written as `cds--` HTML (tables, tabs, tags, tiles, breadcrumb, pagination, ...).
+  Output: `../app/static/vendor/carbon/carbon.min.css`.
+- `web-components.js` imports the `@carbon/web-components` that the design system implements as
+  `<cds-*>` tags: ui-shell, skip-to-content, button, text-input, select, checkbox, notification.
+  esbuild bundles them into one ES module: `../app/static/vendor/carbon/carbon-web-components.min.js`
+  (loaded with `<script type="module">`).
+
+Both outputs are committed, so building the Docker image needs no Node.js and no CDN is used.
+Versions are pinned in `package.json` / `package-lock.json`: `@carbon/web-components` 2.70.0 and
+`@carbon/styles` 1.122.0 (keep the two in step: `overrides` forces the styles that the web components
+depend on to the same version).
+
+## Rebuild
+
+Run after changing `carbon.scss` or `web-components.js`, or when updating Carbon:
 
 ```bash
 cd open-audit-cmdb/carbon
-npm install --no-save @carbon/styles@1.122.0 sass@1.109.0
-npx sass --load-path=node_modules --style=compressed --no-source-map --quiet-deps \
-  carbon.scss ../app/static/vendor/carbon/carbon.min.css
-rm -rf node_modules package-lock.json
+npm ci --ignore-scripts
+npm run build
+rm -rf node_modules
 ```
+
+Always pass `--ignore-scripts`: `@carbon/web-components` and other Carbon packages run IBM's usage
+telemetry tool (`ibmtelemetry`) from a `postinstall` script otherwise. Nothing is needed from install
+scripts (esbuild's platform binary comes from its optional dependency).
+
+To update Carbon, change the versions in `package.json` (both packages, and `overrides`), run
+`npm install --ignore-scripts`, rebuild, and check the pages. Use releases that have been out for at
+least two weeks.
+
+To add a web component, import it in `web-components.js` (only components whose page in the design
+system has an "実装（`@carbon/web-components`）" section) and rebuild. To add a `cds--` component, add its
+`@use` to `carbon.scss` and rebuild.
 
 Icons come from `@carbon/icons` (`svg/32/<name>.svg`, copied to `../app/static/icons/carbon/`);
 `icon('<name>')` in the templates renders them inline.

@@ -1,9 +1,11 @@
 /* Open-AudIT CMDB - layout that is specific to the CMDB.
  *
- * Components (buttons, tags, tabs, forms, data table, pagination, notifications, modal, UI shell)
- * come from the Carbon Design System v11 (vendor/carbon/carbon.min.css, g10 theme, built from
- * carbon/carbon.scss). This file only arranges them and uses Carbon's own tokens (var(--cds-*)),
- * following the "CMDB Console" design system. */
+ * Components come from the Carbon Design System v11, following the "CMDB Console" design system:
+ * UI shell, buttons, form fields and notifications are @carbon/web-components (<cds-*> tags,
+ * vendor/carbon/carbon-web-components.min.js); tables, tabs, tags, tiles, breadcrumb, pagination and
+ * the rest are cds-- markup styled by vendor/carbon/carbon.min.css (g10 theme, carbon/carbon.scss).
+ * This file only arranges them (never restyles the inside of a <cds-*> tag) and uses Carbon's own
+ * tokens (var(--cds-*)). */
 
 body.cmdb-body { background: var(--cds-background); }
 .cmdb-hidden, [hidden] { display: none !important; }
@@ -14,10 +16,11 @@ body.cmdb-body { background: var(--cds-background); }
 .cmdb-label { font-size: 0.75rem; line-height: 1rem; letter-spacing: 0.32px; color: var(--cds-text-secondary); }
 .cmdb-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---- UI shell ------------------------------------------------------------------------- */
+/* ---- UI shell (<cds-header>, <cds-side-nav>) ---------------------------------------------- */
+/* Until the components are defined only their text would show, unstyled. */
+cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-header__user { color: var(--cds-text-secondary); padding-inline: 1rem; align-self: center; white-space: nowrap; font-size: 0.875rem; letter-spacing: 0.16px; }
 .cmdb-header__form { display: contents; }
-.cds--header__global .cds--header__action { display: inline-flex; align-items: center; justify-content: center; }
 .cmdb-content {
   margin: 3rem 0 0;
   padding: 2rem 2rem 3rem;
@@ -29,15 +32,11 @@ body.cmdb-body { background: var(--cds-background); }
 }
 @media (min-width: 66rem) {
   .cmdb-body--signed-in .cmdb-content { margin-inline-start: 16rem; }
-  .cmdb-side-nav { inline-size: 16rem; }
-  .cmdb-menu-toggle { display: none; }
 }
 @media (max-width: 65.98rem) {
-  .cmdb-side-nav.cds--side-nav--expanded { inline-size: 16rem; }
   .cmdb-header__user { display: none; }
   .cmdb-content { padding: 1.5rem 1rem 3rem; }
 }
-.cmdb-side-nav .cds--side-nav__link-text { display: inline-flex; align-items: center; gap: 0.5rem; }
 
 /* ---- Page header ------------------------------------------------------------------------ */
 .cmdb-page-header__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-block-start: 0.5rem; }
@@ -73,9 +72,8 @@ body.cmdb-body { background: var(--cds-background); }
 .cmdb-status__icon { inline-size: 1rem; block-size: 1rem; flex: none; }
 
 /* ---- Notifications ------------------------------------------------------------------------ */
-.cmdb-notification.cds--inline-notification { max-inline-size: none; margin: 0; }
+.cmdb-notification.cds--inline-notification { max-inline-size: none; margin: 0; } /* _cds_legacy.html only */
 .cmdb-toast-region { position: fixed; inset-inline-end: 1rem; inset-block-end: 1rem; z-index: 9000; }
-.cmdb-toast-region .cds--toast-notification { margin: 0; }
 
 /* ---- Forms -------------------------------------------------------------------------------- */
 .cmdb-form { display: flex; flex-direction: column; gap: 1.5rem; max-inline-size: 30rem; }
@@ -127,6 +125,6 @@ dialog.cmdb-dialog .cds--modal-container { position: static; transform: none; op
 
 /* ---- Sign-in ------------------------------------------------------------------------------ */
 .cmdb-login { max-inline-size: 26rem; inline-size: 100%; margin: 2rem auto; display: flex; flex-direction: column; gap: 1.5rem; }
-.cmdb-login .cds--btn { inline-size: 100%; max-inline-size: none; }
+.cmdb-login cds-button { inline-size: 100%; }
 .cmdb-divider { display: flex; align-items: center; gap: 0.75rem; color: var(--cds-text-secondary); }
 .cmdb-divider::before, .cmdb-divider::after { content: ""; flex: 1; block-size: 1px; background: var(--cds-border-subtle-01); }

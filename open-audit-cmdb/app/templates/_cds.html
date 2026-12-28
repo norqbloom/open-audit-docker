@@ -1,16 +1,16 @@
-{#- Carbon Design System v11 markup used across the CMDB (styles: static/vendor/carbon). -#}
+{#- Shared component macros. Components that the design system "CMDB Console" implements with
+    @carbon/web-components are <cds-*> tags (static/vendor/carbon/carbon-web-components.min.js); the
+    others stay Carbon cds-- markup (static/vendor/carbon/carbon.min.css) until it does.
+    Forms with <cds-button type="submit"> / <cds-text-input> are submitted by static/js/cmdb.js.
+    devices_list.html still uses _cds_legacy.html. -#}
 
+{#- InlineNotification (kind: success / error / warning / info) -#}
 {% macro notification(kind, title, subtitle='', role='status') -%}
-{%- set icons = {'success': 'checkmark--filled', 'error': 'error--filled', 'warning': 'warning--alt--filled', 'info': 'information--filled'} -%}
-<div class="cds--inline-notification cds--inline-notification--low-contrast cds--inline-notification--{{ kind }} cmdb-notification" role="{{ role }}">
-  <div class="cds--inline-notification__details">
-    {{ icon(icons[kind], 'cds--inline-notification__icon', 20) }}
-    <div class="cds--inline-notification__text-wrapper">
-      <div class="cds--inline-notification__title">{{ title }}</div>
-      {% if subtitle %}<div class="cds--inline-notification__subtitle">{{ subtitle }}</div>{% endif %}
-    </div>
-  </div>
-</div>
+<cds-inline-notification kind="{{ 'warning-alt' if kind == 'warning' else kind }}" low-contrast hide-close-button role="{{ role }}"
+  status-icon-description="{{ {'success': '成功', 'error': 'エラー', 'warning': '警告', 'info': '情報'}[kind] }}">
+  <span slot="title">{{ title }}</span>
+  {% if subtitle %}<span slot="subtitle">{{ subtitle }}</span>{% endif %}
+</cds-inline-notification>
 {%- endmacro %}
 
 {% macro messages(message='', error='') -%}
@@ -18,49 +18,28 @@
 {% if error %}{{ notification('error', error, role='alert') }}{% endif %}
 {%- endmacro %}
 
+{#- TextInput -#}
 {% macro text_input(name, label, value='', type='text', helper='', id='', attrs='') -%}
-{%- set fid = id or 'f-' ~ name -%}
-<div class="cds--form-item cds--text-input-wrapper">
-  <div class="cds--text-input__label-wrapper"><label for="{{ fid }}" class="cds--label">{{ label }}</label></div>
-  <div class="cds--text-input__field-outer-wrapper">
-    <div class="cds--text-input__field-wrapper">
-      <input id="{{ fid }}" type="{{ type }}" name="{{ name }}" value="{{ value }}" class="cds--text-input"{% if helper %} aria-describedby="{{ fid }}-helper"{% endif %} {{ attrs|safe }}>
-    </div>
-  </div>
-  {% if helper %}<div class="cds--form__helper-text" id="{{ fid }}-helper">{{ helper }}</div>{% endif %}
-</div>
+<cds-text-input id="{{ id or 'f-' ~ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"
+  label="{{ label }}" helper-text="{{ helper }}" invalid-text="{{ label }}を入力してください。" size="md" {{ attrs|safe }}></cds-text-input>
 {%- endmacro %}
 
+{#- Select (options: list of (value, label) pairs) -#}
 {% macro select(name, label, options, selected='', helper='', id='', inline=False, attrs='', empty_label='') -%}
-{#- options: list of (value, label) pairs -#}
-{%- set fid = id or 'f-' ~ name -%}
-<div class="cds--form-item">
-  <div class="cds--select{% if inline %} cds--select--inline{% endif %}">
-    <label for="{{ fid }}" class="cds--label">{{ label }}</label>
-    <div class="cds--select-input__wrapper">
-      <select id="{{ fid }}" name="{{ name }}" class="cds--select-input" {{ attrs|safe }}>
-        {% if empty_label %}<option value="">{{ empty_label }}</option>{% endif %}
-        {% for value, text in options %}
-        <option value="{{ value }}"{% if value|string == selected|string %} selected{% endif %}>{{ text }}</option>
-        {% endfor %}
-      </select>
-      {{ icon('chevron--down', 'cds--select__arrow') }}
-    </div>
-    {% if helper %}<div class="cds--form__helper-text">{{ helper }}</div>{% endif %}
-  </div>
-</div>
+<cds-select id="{{ id or 'f-' ~ name }}"{% if inline %} inline{% endif %} name="{{ name }}" label-text="{{ label }}" helper-text="{{ helper }}" value="{{ selected }}" {{ attrs|safe }}>
+  {% if empty_label %}<cds-select-item value="">{{ empty_label }}</cds-select-item>{% endif %}
+  {% for value, text in options %}
+  <cds-select-item value="{{ value }}"{% if value|string == selected|string %} selected{% endif %}>{{ text }}</cds-select-item>
+  {% endfor %}
+</cds-select>
 {%- endmacro %}
 
+{#- Checkbox (the value is sent only when checked) -#}
 {% macro checkbox(name, label, checked=False, value='1', id='', attrs='', hide_label=False) -%}
-{%- set fid = id or 'f-' ~ name -%}
-<div class="cds--checkbox-wrapper{% if hide_label %} cds--checkbox--inline{% endif %}">
-  <input type="checkbox" class="cds--checkbox" id="{{ fid }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %} {{ attrs|safe }}>
-  <label for="{{ fid }}" class="cds--checkbox-label"{% if hide_label %} aria-label="{{ label }}"{% endif %}>
-    {% if not hide_label %}<span class="cds--checkbox-label-text">{{ label }}</span>{% endif %}
-  </label>
-</div>
+<cds-checkbox id="{{ id or 'f-' ~ name }}"{% if hide_label %} hide-label{% endif %} name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %} {{ attrs|safe }}>{{ label }}</cds-checkbox>
 {%- endmacro %}
 
+{#- Not yet implemented with web components in the design system: Carbon cds-- markup. -#}
 {% macro breadcrumb(items) -%}
 {#- items: list of (label, href or None) -#}
 <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="パンくずリスト">

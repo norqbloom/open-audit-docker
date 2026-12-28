@@ -4,5 +4,5 @@
 {% block content %}
 {{ cds.page_header('表示できません') }}
 {{ cds.notification('error', message, role='alert') }}
-<div><a class="cds--btn cds--btn--tertiary" href="/devices">デバイス一覧へ戻る</a></div>
+<div><cds-button kind="tertiary" href="/devices" link-role="link">デバイス一覧へ戻る</cds-button></div>
 {% endblock %}

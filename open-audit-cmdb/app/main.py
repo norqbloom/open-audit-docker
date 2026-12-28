@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import auth, db, edits, ui, views
@@ -78,10 +78,13 @@ async def static_cache_headers(request: Request, call_next):
     return response
 
 
-def icon(name: str, cls: str = "", size: int = 16) -> Markup:
-    """An inline Carbon icon (decorative: aria-hidden; give the control its own label)."""
+def icon(name: str, cls: str = "", size: int = 16, slot: str = "", label: str = "") -> Markup:
+    """An inline Carbon icon. Decorative (aria-hidden) unless `label` is given; `slot="icon"` places it
+    in a <cds-button>."""
+    access = f'role="img" aria-label="{escape(label)}"' if label else 'aria-hidden="true"'
+    slot_attr = f'slot="{escape(slot)}" ' if slot else ""
     svg = _icon_svg(name).replace(
-        "<svg ", f'<svg focusable="false" aria-hidden="true" width="{size}" height="{size}" fill="currentColor" '
+        "<svg ", f'<svg focusable="false" {access} {slot_attr}width="{size}" height="{size}" fill="currentColor" '
                 f'class="cmdb-icon {cls}" ', 1)
     return Markup(svg)
 

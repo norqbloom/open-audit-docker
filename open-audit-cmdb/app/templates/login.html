@@ -14,11 +14,11 @@
     <input type="hidden" name="next" value="{{ next }}">
     {{ cds.text_input('username', 'ユーザー名', username, attrs='autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus') }}
     {{ cds.text_input('password', 'パスワード', '', 'password', attrs='autocomplete="current-password" required') }}
-    <button type="submit" class="cds--btn cds--btn--primary">ログイン</button>
+    <cds-button type="submit">ログイン</cds-button>
   </form>
   {% if google_enabled %}
   <div class="cmdb-divider">または</div>
-  <a class="cds--btn cds--btn--tertiary" href="/auth/google/login?next={{ next|urlencode }}">Google アカウントでログイン</a>
+  <cds-button kind="tertiary" href="/auth/google/login?next={{ next|urlencode }}" link-role="link">Google アカウントでログイン</cds-button>
   <p class="cmdb-label">Google ログインは、管理者が CMDB に登録したメールアドレスのアカウントだけが使えます。</p>
   {% endif %}
 </div>
