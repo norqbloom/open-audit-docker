@@ -5,6 +5,8 @@ description: CMDB Console のデザインシステム（IBM Carbon v11 準拠）
 
 # CMDB Console デザインシステム
 
+> 返答・報告・ドキュメントはすべて日本語で書く（リポジトリの `CLAUDE.md`）。
+
 この製品の UI は **IBM Carbon Design System v11（ライトテーマ Gray 10）** に準拠する。Carbon の上に、CMDB 用の使い方のルールを足したものがこのデザインシステム。
 
 正本は claude.ai のデザインシステム「CMDB Console」。このフォルダの `reference/` はその写し。食い違ったら正本を優先し、写しを更新する。
