@@ -28,10 +28,8 @@
 <div class="cmdb-filter-chips">
   <span class="cmdb-label">絞り込み中：</span>
   {% for f in active_filters %}
-  <div class="cds--tag cds--tag--gray cds--tag--filter">
-    <span class="cds--tag__label">{{ f.label }}: {{ f.value }}</span>
-    <button type="button" class="cds--tag__close-icon remove-filter" data-key="{{ f.key }}" aria-label="{{ f.label }} の絞り込みを外す" title="絞り込みを外す">{{ icon('close') }}</button>
-  </div>
+  <cds-dismissible-tag type="gray" class="remove-filter" data-key="{{ f.key }}"
+    text="{{ f.label }}: {{ f.value }}" dismiss-tooltip-label="{{ f.label }} の絞り込みを外す"></cds-dismissible-tag>
   {% endfor %}
   <cds-button kind="ghost" size="sm" href="/devices" link-role="link">すべての絞り込みを外す</cds-button>
 </div>

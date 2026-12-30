@@ -41,18 +41,16 @@
 <cds-checkbox id="{{ id or 'f-' ~ name }}"{% if hide_label %} hide-label{% endif %} name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %} {{ attrs|safe }}>{{ label }}</cds-checkbox>
 {%- endmacro %}
 
-{#- Not yet implemented with web components in the design system: Carbon cds-- markup. -#}
+{#- Breadcrumb (items: list of (label, href or None); the last one is the current page) -#}
 {% macro breadcrumb(items) -%}
-{#- items: list of (label, href or None) -#}
-<nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="パンくずリスト">
-  <ol class="cds--breadcrumb">
-    {% for text, href in items %}
-    <li class="cds--breadcrumb-item{% if loop.last %} cds--breadcrumb-item--current{% endif %}">
-      {% if href %}<a class="cds--link" href="{{ href }}">{{ text }}</a>{% else %}<span class="cds--link"{% if loop.last %} aria-current="page"{% endif %}>{{ text }}</span>{% endif %}
-    </li>
-    {% endfor %}
-  </ol>
-</nav>
+<cds-breadcrumb no-trailing-slash aria-label="パンくずリスト">
+  {% for text, href in items %}
+  <cds-breadcrumb-item>
+    {% if href %}<cds-breadcrumb-link href="{{ href }}">{{ text }}</cds-breadcrumb-link>
+    {% else %}<cds-breadcrumb-link{% if loop.last %} is-currentpage{% endif %}>{{ text }}</cds-breadcrumb-link>{% endif %}
+  </cds-breadcrumb-item>
+  {% endfor %}
+</cds-breadcrumb>
 {%- endmacro %}
 
 {% macro page_header(title, crumbs=None) -%}

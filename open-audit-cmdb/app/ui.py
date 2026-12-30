@@ -71,7 +71,7 @@ def environment_tag(value) -> Markup:
 
 
 def tag(color: str, text) -> Markup:
-    """A Carbon tag (read-only)."""
+    """A Carbon tag (read-only): <cds-tag> from @carbon/web-components (design system "CMDB Console": Tag)."""
     if not text:
         return Markup("")
-    return Markup(f'<span class="cds--tag cds--tag--{escape(color)}"><span class="cds--tag__label">{escape(text)}</span></span>')
+    return Markup(f'<cds-tag type="{escape(color)}">{escape(text)}</cds-tag>')

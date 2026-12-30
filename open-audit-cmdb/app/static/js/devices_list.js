@@ -26,7 +26,7 @@
   const renderers = {
     icon: (value) =>
       `<img class="oa-table-icon" src="${escapeHtml(config.assetBase)}/device_images/${encodeURIComponent(value || "unknown")}.svg" alt="" onerror="this.style.visibility='hidden'">`,
-    name: (value, row) => `<a class="cds--link" href="/devices/${encodeURIComponent(row.id)}">${escapeHtml(value || "(no name)")}</a>`,
+    name: (value, row) => `<cds-link href="/devices/${encodeURIComponent(row.id)}">${escapeHtml(value || "(no name)")}</cds-link>`,
     status: (value) => cmdb.statusIndicator(value),
     environment: (value) => cmdb.environmentTag(value),
     ip: (value) => cmdb.mono(value),
@@ -398,10 +398,10 @@
   });
 
   // Remove one active filter chip.
-  document.querySelectorAll(".remove-filter").forEach((button) => {
-    button.addEventListener("click", () => {
+  document.querySelectorAll(".remove-filter").forEach((chip) => {
+    chip.addEventListener("cds-dismissible-tag-closed", () => {
       const url = new URL(window.location.href);
-      url.searchParams.delete(button.dataset.key);
+      url.searchParams.delete(chip.dataset.key);
       window.location.href = url.toString();
     });
   });

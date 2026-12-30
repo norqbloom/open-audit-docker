@@ -114,7 +114,7 @@ Open-AudIT の状態との対応：Production＝稼働中、Maintenance＝保守
 
 見本と使い方をコンポーネント欄に置いています。
 
-- 画面の骨格と移動：UIShell、Breadcrumb、Tabs、Pagination
+- 画面の骨格と移動：UIShell、Breadcrumb、Link、Tabs、Pagination
 - 操作と入力：Button、Search、TextInput、Select、Checkbox
 - データの表示：DataTable、StructuredList、StatusIndicator、Tag
 - 知らせる・重ねる：InlineNotification、Toast、Modal、Popover
@@ -124,7 +124,8 @@ Open-AudIT の状態との対応：Production＝稼働中、Maintenance＝保守
 サーバー描画の画面での決まり：
 
 - 部品は `<cds-*>` タグ、色・文字・テーマなどページ全体の土台は `@carbon/styles`（g10 テーマ）。同じ部品を両方で作らない。
-- `<cds-*>` タグで書くのは、各部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Button、TextInput、Select、Checkbox、InlineNotification、Toast）。ほかの部品は、節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。
+- `<cds-*>` タグで書くのは、各部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Breadcrumb、Link、Button、TextInput、Select、Checkbox、Tag、InlineNotification、Toast）。ほかの部品は、節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。
+- **タイル（白い面）は `<cds-tile>` に移さず、`cds--tile` のクラス名で書く。** `<cds-tile>` は内側に 16px の余白を持ち、部品の中の見た目は上書きしない決まりのため、属性の表や区切りの線を面の端まで届かせる今の形にできない。動きのない白い面なので、部品にしても得るものが少ない（2026-12 に利用者が決定）。
 - JS は使う部品だけをまとめて画面と一緒に置き、CDN は使わない。本番の環境に Node.js は入れない。
 - バージョンは `@carbon/web-components` 2.70.0 と `@carbon/styles` 1.122.0 をそろえて使う。
 

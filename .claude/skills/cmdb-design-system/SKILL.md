@@ -14,7 +14,7 @@ description: CMDB Console のデザインシステム（IBM Carbon v11 準拠）
 ## 作業を始める前に読むもの
 
 1. `reference/README.md` — 基本の考え方、画面の骨格、CMDB 固有のルール（必読）
-2. 使う部品の `reference/components/<部品名>.md`（UIShell / Breadcrumb / Tabs / Pagination / Button / Search / TextInput / Select / Checkbox / DataTable / StructuredList / StatusIndicator / Tag / InlineNotification / Toast / Modal / Popover）。「実装（`@carbon/web-components`）」と「確認項目」の節があれば、そのとおりに書いて確かめる
+2. 使う部品の `reference/components/<部品名>.md`（UIShell / Breadcrumb / Link / Tabs / Pagination / Button / Search / TextInput / Select / Checkbox / DataTable / StructuredList / StatusIndicator / Tag / InlineNotification / Toast / Modal / Popover）。「実装（`@carbon/web-components`）」と「確認項目」の節があれば、そのとおりに書いて確かめる
 3. 値が必要なら `reference/tokens.json`（説明付き）または `reference/tokens.css`
 4. 状態アイコンは `reference/icons/`
 
@@ -22,18 +22,20 @@ description: CMDB Console のデザインシステム（IBM Carbon v11 準拠）
 
 `open-audit-cmdb/app/templates/` の Jinja2 テンプレートで画面を作る。React と htmx は使わない。動きは `app/static/js/` の素の JavaScript。
 
-- **部品は `@carbon/web-components` の `<cds-*>` タグ**で書く。対象は、部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Button、TextInput、Select、Checkbox、InlineNotification、Toast）。
+- **部品は `@carbon/web-components` の `<cds-*>` タグ**で書く。対象は、部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Breadcrumb、Link、Button、TextInput、Select、Checkbox、Tag、InlineNotification、Toast）。
   - フォーム部品と通知は画面に直接書かず、`templates/_cds.html` のマクロ（`text_input`・`select`・`checkbox`・`notification`・`messages`）を呼ぶ。
   - `<cds-button type="submit">` と `<cds-text-input>` の Enter は、それだけではフォームを送信しない。送信は `static/js/cmdb.js` の共通処理が行う（画面ごとに書かない）。
   - トーストは `cmdb.toast(message, kind)`、ヘッダー帯とメニューは `templates/base.html` だけに書く。
-- **ほかの部品**（表、タブ、タグ、タイル、パンくず、ページ送り、検索欄、構造化リスト、モーダル、ポップオーバー）は、説明に節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。勝手に `<cds-*>` へ置き換えない。
+  - パンくずは `_cds.html` の `breadcrumb`（`page_header`）、タグは `cds_tag`・`status_tag`・`environment_tag`（`app/ui.py`）と `cmdb.environmentTag`、リンクは `<cds-link>`。
+- **ほかの部品**（表、タブ、ページ送り、検索欄、構造化リスト、モーダル、ポップオーバー）は、説明に節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。勝手に `<cds-*>` へ置き換えない。
+- **タイル（白い面）は `cds--tile` のまま。** `<cds-tile>` には移さない（利用者が決定。`reference/README.md` の「サーバー描画の画面での決まり」）。
 - デバイス一覧・詳細の本文も、ボタン・入力欄・選択欄・チェックボックス・通知は `<cds-*>` に移行済み（旧マクロの `_cds_legacy.html` は削除した）。JavaScript では値を部品から読み、変化は `cds-checkbox-changed`・`cds-select-selected` で受け取る。JavaScript で `cds-select` を作るときは `id` を `setAttribute` で付ける（`cds-select` には同じ名前のプロパティがあり、`el.id = …` では属性にならない）。
 - `cds-select` は値が空の項目（「すべて」「(なし)」）を選ばれた状態で表示できない（2.70.0）。`open-audit-cmdb/carbon/web-components.js` の修正で表示している（`reference/components/Select.md`）。
 - `cds-text-input` は `autocapitalize`・`spellcheck` を中の `<input>` に渡さない。`attrs` に書けば `cmdb.js` が写す（`reference/components/TextInput.md`）。
 - **同じ画面で、同じ部品を `<cds-*>` と `cds--` の両方で作らない。**
 - **読み込み**（すべて同梱。CDN は使わない。本番の環境に Node.js は入れない）:
   - 土台の CSS：`app/static/vendor/carbon/carbon.min.css`（`@carbon/styles` 1.122.0 を `open-audit-cmdb/carbon/carbon.scss` で g10 テーマにビルド。色・文字・テーマと、まだ移行していない部品のため）
-  - 部品の JS：`app/static/vendor/carbon/carbon-web-components.min.js`（`@carbon/web-components` 2.70.0 の使う部品だけを esbuild でまとめたもの。`<script type="module">`）
+  - 部品の JS：`app/static/vendor/carbon/carbon-web-components.min.js`（`@carbon/web-components` 2.70.0 の使う部品だけを esbuild でまとめたもの。`<script type="module">`。部品の一覧は `open-audit-cmdb/carbon/web-components.js`）
   - フォント：`app/static/vendor/ibm-plex/`（IBM Plex Sans JP・Plex Mono の woff2）
   - 部品を足すときは `open-audit-cmdb/carbon/` の手順（`carbon/README.md`）で作り直す。`npm install` には `--ignore-scripts` を付ける。バージョンは2つをそろえて上げる。
 - **テーマ**: ページは g10（`carbon.scss` の `:root`）。ヘッダー帯は `<cds-header class="cds--g100">`。

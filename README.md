@@ -15,7 +15,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS` で個別にアクセス制御できます。
   * **ログインとアカウント管理:** CMDB 独自のアカウント（管理者・編集者・閲覧者）でログインします。ユーザー名とパスワードのほか、管理者が登録したメールアドレスの Google アカウントでもログインできます（Google SSO、任意）。管理者は画面からアカウントを追加・変更・無効化・削除できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
-  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・ボタン・入力欄・選択欄・チェックボックス・通知は、全画面（デバイス一覧・詳細の本文を含む）で `@carbon/web-components` の `<cds-*>` タグ、表・タブ・タグ・タイル・パンくず・ページ送りなどはデザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
+  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・パンくず・リンク・ボタン・入力欄・選択欄・チェックボックス・タグ（絞り込みの×付きのタグを含む）・通知は、全画面で `@carbon/web-components` の `<cds-*>` タグです。表・タブ・ページ送り・検索欄・属性の表・モーダル・ポップオーバーは、デザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。タイル（白い面）は、表の線を面の端まで届かせるため `cds--tile` のままにしています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
@@ -87,7 +87,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 | 項目 | 内容 |
 | --- | --- |
-| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台とまだ移行していない部品。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。モーダル・ポップオーバー・タブ・一括操作バーなど、まだ `cds--` の HTML の部品の動きは小さな JS で付けている |
+| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification・breadcrumb・tag・link だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台とまだ移行していない部品。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。モーダル・ポップオーバー・タブ・一括操作バーなど、まだ `cds--` の HTML の部品の動きは小さな JS で付けている |
 | デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース、ヘッダー帯だけ Gray 100）。トークン（色・文字・余白・サイズ）は Carbon の CSS 変数 `--cds-*`。`app/static/css/cmdb.css` は CMDB 固有の配置だけを持つ。状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js`。部品の書き方と確認項目は `.claude/skills/cmdb-design-system/`（正本の写し）に従う。部品を足すときは `carbon/web-components.js` か `carbon/carbon.scss` に追加して作り直す（`carbon/README.md`） |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
@@ -102,7 +102,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 共通の骨格（UI シェル）：Carbon の UI シェル（`<cds-header>`・`<cds-side-nav>`、`base.html`）。黒いヘッダー帯（48px、右にログイン中の名前・アカウント設定・ログアウト）、左に幅 256px のサイドナビ（デバイス / アカウント管理（管理者のみ）/ Open-AudIT を開く）、本文は背景 `#f4f4f4` の上に白いタイルを並べる。角丸なし、枠線ではなく面の色の違いで区切る。書体は IBM Plex Sans JP、IP・ホスト名・FQDN・シリアル・MAC・UUID は IBM Plex Mono。画面幅 1056px 未満ではサイドナビを隠し、ヘッダー左のメニューボタンで開く。
 
 * **デバイス一覧（`/devices`）**
-  * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。ドロップダウンは選ぶとすぐ反映、文字の欄は Enter で反映（日本語変換を確定する Enter では反映しない）。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件はチップで表示し、× で外せる。
+  * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。ドロップダウンは選ぶとすぐ反映、文字の欄は Enter で反映（日本語変換を確定する Enter では反映しない）。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件は×付きのタグで表示し、×（マウス、または Tab で移動して Enter・Space）で外せる。
   * 表：Carbon のデータテーブル。データは DataTables のサーバーサイド処理（`/api/devices`）で読み込む。表の上のツールバーに検索欄・「表の設定」（表示する列を選ぶポップオーバー）・「CSV で書き出す」（`/devices/export.csv`、Excel 向け BOM 付き UTF-8）。列ごとの検索行、見出しのボタンで並べ替え、表の下に Carbon のページ送り（表示件数 10/25/50/100/500・件数・ページ番号・前後ボタン、表示件数はブラウザに保存）。
   * 既定の列と並び順は Open-AudIT 標準の一覧と同じ（ID / Icon / Type / Name / IP / DNS FQDN / Description / OS Family / Manufacturer / Status / Identification、Name の昇順）。Organisation・Location・Model・カスタムフィールドなどは「表の設定」で表示でき、選んだ列はブラウザに保存される。
   * 並べ替え：並べ替え中の列だけに上向き（昇順）／下向き（降順）の矢印を表示し、ほかの列は見出しにカーソルを合わせると上下の矢印が出る。

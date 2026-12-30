@@ -170,7 +170,7 @@ window.cmdb = (function () {
   function environmentTag(value) {
     if (!value) return EMPTY;
     const [color, label] = ENVIRONMENT[value] || ["gray", value];
-    return `<span class="cds--tag cds--tag--${color}"><span class="cds--tag__label">${escapeHtml(label)}</span></span>`;
+    return `<cds-tag type="${color}">${escapeHtml(label)}</cds-tag>`;
   }
 
   const mono = (value) => (value ? `<span class="cmdb-mono">${escapeHtml(value)}</span>` : EMPTY);

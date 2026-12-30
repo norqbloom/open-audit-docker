@@ -29,7 +29,7 @@
       <tbody>
         {% for u in users %}
         <tr>
-          <td><a class="cds--link cmdb-mono" href="/admin/users/{{ u.id }}">{{ u.username }}</a>{% if u.id == request.state.user.id %} <span class="cmdb-muted">（自分）</span>{% endif %}</td>
+          <td><cds-link class="cmdb-mono" href="/admin/users/{{ u.id }}">{{ u.username }}</cds-link>{% if u.id == request.state.user.id %} <span class="cmdb-muted">（自分）</span>{% endif %}</td>
           <td>{{ u.display_name or '—' }}</td>
           <td>{{ cds_tag('blue' if u.is_admin else 'gray', u.role_label) }}</td>
           <td>{% if u.has_password %}パスワード{% endif %}{% if u.has_password and u.email %}、{% endif %}{% if u.email %}Google（{{ u.email }}）{% endif %}</td>
