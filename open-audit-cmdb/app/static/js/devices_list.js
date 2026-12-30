@@ -302,7 +302,7 @@
       errorEl.textContent = "";
       renderValueInput();
       resetConfirm();
-      cmdb.openDialog(dialog);
+      dialog.open = true; // <cds-modal>: focuses [data-modal-primary-focus], Esc/× close it
     });
 
     applyBtn.addEventListener("click", async () => {
@@ -336,7 +336,7 @@
           errorEl.textContent = result.failed.slice(0, 5).map((f) => `ID ${f.id}: ${f.error}`).join("\n");
           cmdb.toast(message, "warning");
         } else {
-          cmdb.closeDialog(dialog);
+          dialog.open = false;
           resetConfirm();
           cmdb.toast(message);
           selected.clear();

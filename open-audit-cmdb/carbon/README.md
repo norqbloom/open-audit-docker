@@ -9,7 +9,7 @@ The CMDB is built with the Carbon Design System v11 (design system "CMDB Console
 - `web-components.js` imports the `@carbon/web-components` that the design system implements as
   `<cds-*>` tags: ui-shell, skip-to-content, button, text-input, select, checkbox, notification,
   breadcrumb, tag (with the dismissible tag, which also pulls in the tooltip), link, tabs, search,
-  pagination, popover.
+  pagination, popover, modal.
   esbuild bundles them into one ES module: `../app/static/vendor/carbon/carbon-web-components.min.js`
   (loaded with `<script type="module">`). It also carries one local fix: `cds-select` 2.70.0 cannot show
   an item with an empty value ("すべて", "(なし)") as selected, so `CDSSelect.prototype.updated` is wrapped

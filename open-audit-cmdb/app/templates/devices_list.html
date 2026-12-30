@@ -101,18 +101,16 @@
 </div>
 
 {% if can_edit %}
-<dialog id="bulk-modal" class="cmdb-dialog" aria-labelledby="bulk-modal-title">
-  <div class="cds--modal-container cds--modal-container--sm" role="document">
-    <div class="cds--modal-header">
-      <h2 class="cds--modal-header__label">デバイス</h2>
-      <h3 class="cds--modal-header__heading" id="bulk-modal-title">項目を一括編集</h3>
-      <div class="cds--modal-close-button">
-        <button type="button" class="cds--modal-close" data-dialog-close aria-label="閉じる" title="閉じる">{{ icon('close', 'cds--modal-close__icon', 20) }}</button>
-      </div>
-    </div>
-    <div class="cds--modal-content cmdb-stack cmdb-stack--sm">
+<cds-modal id="bulk-modal" size="sm" enable-dialog-element prevent-close-on-click-outside aria-label="項目を一括編集">
+  <cds-modal-header>
+    <cds-modal-close-button close-button-label="閉じる"></cds-modal-close-button>
+    <cds-modal-label>デバイス</cds-modal-label>
+    <cds-modal-heading>項目を一括編集</cds-modal-heading>
+  </cds-modal-header>
+  <cds-modal-body>
+    <div class="cmdb-modal__body">
       <p>選択した <strong id="bulk-target-count">0</strong> 台の項目を一括で変更します。変更は Open-AudIT 経由で保存され、各デバイスの Edit Log に記録されます。</p>
-      <cds-select id="bulk-field" label-text="項目">
+      <cds-select id="bulk-field" label-text="項目" data-modal-primary-focus>
         <cds-select-item-group label="Device">
           {% for f in bulk_fields if not f.custom %}<cds-select-item value="{{ f.key }}"{% if loop.first %} selected{% endif %}>{{ f.label }}</cds-select-item>{% endfor %}
         </cds-select-item-group>
@@ -126,12 +124,12 @@
       <div id="bulk-confirm" class="cmdb-hidden">{{ cds.notification('warning', '確認してください', ' ') }}</div>
       <div class="cmdb-field-error" id="bulk-error" style="white-space: pre-line;"></div>
     </div>
-    <div class="cds--modal-footer cds--btn-set">
-      <cds-button kind="secondary" size="xl" data-dialog-close>キャンセル</cds-button>
-      <cds-button size="xl" id="bulk-apply">変更を保存</cds-button>
-    </div>
-  </div>
-</dialog>
+  </cds-modal-body>
+  <cds-modal-footer>
+    <cds-modal-footer-button kind="secondary" data-modal-close>キャンセル</cds-modal-footer-button>
+    <cds-modal-footer-button kind="primary" id="bulk-apply">変更を保存</cds-modal-footer-button>
+  </cds-modal-footer>
+</cds-modal>
 {% endif %}
 {% include "_toast.html" %}
 

@@ -48,24 +48,6 @@ window.cmdb = (function () {
     region.replaceChildren(el);
   }
 
-  // ---- Modal: native <dialog> (focus trap, Esc) with Carbon modal styles ----
-  function openDialog(dialog) {
-    dialog._returnFocus = document.activeElement;
-    dialog.showModal();
-    const first = dialog.querySelector("select, input, textarea, button:not(.cds--modal-close)");
-    if (first) first.focus();
-  }
-  function closeDialog(dialog) {
-    dialog.close();
-  }
-  document.addEventListener("click", (e) => {
-    const closer = e.target.closest("[data-dialog-close]");
-    if (closer) closeDialog(closer.closest("dialog"));
-  });
-  document.addEventListener("close", (e) => {
-    if (e.target.tagName === "DIALOG" && e.target._returnFocus) e.target._returnFocus.focus();
-  }, true);
-
   // ---- Popover (<cds-popover>, design system "CMDB Console": Popover) ----
   // The button with data-popover-toggle opens/closes it; the component closes it itself on Esc and on
   // a click outside (cds-popover-closed). The caret cannot be turned off with an attribute.
@@ -195,5 +177,5 @@ window.cmdb = (function () {
   const mono = (value) => (value ? `<span class="cmdb-mono">${escapeHtml(value)}</span>` : EMPTY);
   const text = (value) => (value === null || value === undefined || value === "" ? EMPTY : escapeHtml(value));
 
-  return { postJSON, toast, escapeHtml, statusIndicator, environmentTag, mono, text, openDialog, closeDialog, paginationText, createPagination };
+  return { postJSON, toast, escapeHtml, statusIndicator, environmentTag, mono, text, paginationText, createPagination };
 })();

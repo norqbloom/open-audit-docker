@@ -121,14 +121,10 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-popover__body { padding: 1rem; max-block-size: 60vh; overflow-y: auto; min-inline-size: 16rem; }
 .cmdb-popover__body > cds-checkbox { display: block; }
 
-/* Bulk edit modal: <cds-button size="xl"> pairs fill the footer like Carbon's btn-set. */
-.cds--modal-footer > cds-button { flex: 1 1 50%; }
-.cds--modal-content > cds-select, .cds--modal-content #bulk-value-wrap > * { display: block; }
 
-/* ---- Modal (native <dialog> with Carbon modal styles) -------------------------------------- */
-dialog.cmdb-dialog { padding: 0; border: 0; background: transparent; max-inline-size: 100vw; max-block-size: 100vh; overflow: visible; }
-dialog.cmdb-dialog::backdrop { background: var(--cds-overlay, rgba(22, 22, 22, 0.5)); }
-dialog.cmdb-dialog .cds--modal-container { position: static; transform: none; opacity: 1; visibility: visible; inline-size: min(48rem, 100vw); max-block-size: 90vh; }
+/* ---- Modal (<cds-modal>): spacing of our own content inside the body ---------------------- */
+.cmdb-modal__body { display: flex; flex-direction: column; gap: 1rem; }
+.cmdb-modal__body > p { margin: 0; }
 
 /* ---- Sign-in ------------------------------------------------------------------------------ */
 .cmdb-login { max-inline-size: 26rem; inline-size: 100%; margin: 2rem auto; display: flex; flex-direction: column; gap: 1.5rem; }

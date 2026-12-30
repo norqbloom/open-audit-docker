@@ -15,7 +15,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS` で個別にアクセス制御できます。
   * **ログインとアカウント管理:** CMDB 独自のアカウント（管理者・編集者・閲覧者）でログインします。ユーザー名とパスワードのほか、管理者が登録したメールアドレスの Google アカウントでもログインできます（Google SSO、任意）。管理者は画面からアカウントを追加・変更・無効化・削除できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
-  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・パンくず・リンク・タブ・ボタン・検索欄・入力欄・選択欄・チェックボックス・タグ（絞り込みの×付きのタグを含む）・ページ送り・通知・「表の設定」の小窓は、全画面で `@carbon/web-components` の `<cds-*>` タグです。表とモーダルの枠は、デザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。タイル（白い面）と詳細の属性の表は、詰めて読みやすくするため `cds--tile`・`cds--structured-list` のままにしています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
+  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・パンくず・リンク・タブ・ボタン・検索欄・入力欄・選択欄・チェックボックス・タグ（絞り込みの×付きのタグを含む）・ページ送り・通知・「表の設定」の小窓・一括編集の窓（モーダル）は、全画面で `@carbon/web-components` の `<cds-*>` タグです。表は、デザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。タイル（白い面）と詳細の属性の表は、詰めて読みやすくするため `cds--tile`・`cds--structured-list` のままにしています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
@@ -87,7 +87,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 | 項目 | 内容 |
 | --- | --- |
-| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification・breadcrumb・tag・link・tabs・search・pagination・popover だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台とまだ移行していない部品。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。モーダル・ポップオーバー・タブ・一括操作バーなど、まだ `cds--` の HTML の部品の動きは小さな JS で付けている |
+| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification・breadcrumb・tag・link・tabs・search・pagination・popover・modal だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台とまだ移行していない部品。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。モーダル・ポップオーバー・タブ・一括操作バーなど、まだ `cds--` の HTML の部品の動きは小さな JS で付けている |
 | デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース、ヘッダー帯だけ Gray 100）。トークン（色・文字・余白・サイズ）は Carbon の CSS 変数 `--cds-*`。`app/static/css/cmdb.css` は CMDB 固有の配置だけを持つ。状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js`。部品の書き方と確認項目は `.claude/skills/cmdb-design-system/`（正本の写し）に従う。部品を足すときは `carbon/web-components.js` か `carbon/carbon.scss` に追加して作り直す（`carbon/README.md`） |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
@@ -108,7 +108,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
   * 並べ替え：並べ替え中の列だけに上向き（昇順）／下向き（降順）の矢印を表示し、ほかの列は見出しにカーソルを合わせると上下の矢印が出る。
   * 状態はアイコン＋文字（Production＝✓ 稼働中、Maintenance / Retired / Unallocated＝⊖、Deleted / Lost＝×）。環境は「本番」が青タグ、それ以外は灰色タグ。
   * 絞り込みは URL のクエリ（`os_family=`, `type=`, `status=`, `org_id=`, `cf_<id>=` など）で表し、ブックマーク可能。
-  * 編集が有効なときは先頭にチェックボックス列が付く。行を選ぶと表の上の帯が青い一括操作バー（「n 件選択中」・項目を一括編集・キャンセル）に切り替わる。一括編集は Carbon のモーダルで、1 回目の「変更を保存」で変更内容を確認の通知に出し、2 回目の「確定して保存」で保存する。
+  * 編集が有効なときは先頭にチェックボックス列が付く。行を選ぶと表の上の帯が青い一括操作バー（「n 件選択中」・項目を一括編集・キャンセル）に切り替わる。一括編集は Carbon のモーダル（`<cds-modal>`）で、1 回目の「変更を保存」で変更内容を確認の通知に出し、2 回目の「確定して保存」で保存する。窓の外を押しても閉じない（Esc・×・「キャンセル」で閉じる）。
 * **デバイス詳細（`/devices/{id}`）**
   * 上から：パンくず → 名前と状態・環境・クラスのタグ → 操作ボタン（「Open-AudIT で開く」、編集が有効なら「編集」）→ Owner または Maintenance Expires が空なら警告の通知 → 重要な属性のタイル 6 つ（IP / OS / メーカー・モデル / CPU・メモリ / 組織・場所 / 最終監査）→ タブ。
   * タブ：「概要」（左に Summary・Details・IP Addresses・Location・Purchase・Windows・SNMP・Cloud・Cellular・FirstWave、右に Fields・最近の変更（Edit Log の新しい 5 件）・Applications・Cluster・Credentials・Attachments・Images）、「ハードウェア」「ソフトウェア」「設定」（その分類のうちデータのあるセクションを 2 列で表示、タブの数字はセクション数）、「変更履歴」（Edit Log・Change Log・Audit Log・Discovery Log、数字は行数の合計）。左右の矢印キー・Home・End でも切り替えられ、データのないタブは押せない。

@@ -20,6 +20,14 @@ import '@carbon/web-components/es/components/search/search.js';
 import '@carbon/web-components/es/components/pagination/pagination.js';
 import '@carbon/web-components/es/components/popover/popover.js';
 import '@carbon/web-components/es/components/popover/popover-content.js';
+import '@carbon/web-components/es/components/modal/modal.js';
+import '@carbon/web-components/es/components/modal/modal-header.js';
+import '@carbon/web-components/es/components/modal/modal-close-button.js';
+import '@carbon/web-components/es/components/modal/modal-label.js';
+import '@carbon/web-components/es/components/modal/modal-heading.js';
+import '@carbon/web-components/es/components/modal/modal-body.js';
+import '@carbon/web-components/es/components/modal/modal-footer.js';
+import '@carbon/web-components/es/components/modal/modal-footer-button.js';
 
 // Fix for cds-select 2.70.0: an item with an empty value ("すべて", "(なし)") cannot be shown as the
 // selected one. When the value is empty, CDSSelect.updated() selects its placeholder option, which
