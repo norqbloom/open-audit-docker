@@ -102,7 +102,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 共通の骨格（UI シェル）：Carbon の UI シェル（`<cds-header>`・`<cds-side-nav>`、`base.html`）。黒いヘッダー帯（48px、右にログイン中の名前・アカウント設定・ログアウト）、左に幅 256px のサイドナビ（デバイス / アカウント管理（管理者のみ）/ Open-AudIT を開く）、本文は背景 `#f4f4f4` の上に白いタイルを並べる。角丸なし、枠線ではなく面の色の違いで区切る。書体は IBM Plex Sans JP、IP・ホスト名・FQDN・シリアル・MAC・UUID は IBM Plex Mono。画面幅 1056px 未満ではサイドナビを隠し、ヘッダー左のメニューボタンで開く。
 
 * **デバイス一覧（`/devices`）**
-  * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。選ぶとすぐ反映。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件はチップで表示し、× で外せる。
+  * 上部：絞り込みのドロップダウン（OS Family / Type / Status / Environment / Organisation / Location、件数付き）とカスタムフィールド（list 型は選択、それ以外は部分一致）。ドロップダウンは選ぶとすぐ反映、文字の欄は Enter で反映（日本語変換を確定する Enter では反映しない）。詳細画面の「同じ値のデバイス」リンク（Manufacturer など）で付いた条件はチップで表示し、× で外せる。
   * 表：Carbon のデータテーブル。データは DataTables のサーバーサイド処理（`/api/devices`）で読み込む。表の上のツールバーに検索欄・「表の設定」（表示する列を選ぶポップオーバー）・「CSV で書き出す」（`/devices/export.csv`、Excel 向け BOM 付き UTF-8）。列ごとの検索行、見出しのボタンで並べ替え、表の下に Carbon のページ送り（表示件数 10/25/50/100/500・件数・ページ番号・前後ボタン、表示件数はブラウザに保存）。
   * 既定の列と並び順は Open-AudIT 標準の一覧と同じ（ID / Icon / Type / Name / IP / DNS FQDN / Description / OS Family / Manufacturer / Status / Identification、Name の昇順）。Organisation・Location・Model・カスタムフィールドなどは「表の設定」で表示でき、選んだ列はブラウザに保存される。
   * 並べ替え：並べ替え中の列だけに上向き（昇順）／下向き（降順）の矢印を表示し、ほかの列は見出しにカーソルを合わせると上下の矢印が出る。
@@ -158,7 +158,7 @@ Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目�
 ### 編集の仕様
 
 * **操作**
-  * 詳細画面：行にカーソルを合わせると出る鉛筆（「編集」ボタンを押すと全項目に常に表示）→ 変更 →「保存」（または Enter）、「キャンセル」（または Esc）で取り消し。見出し・タイル・通知に出る項目（Name / Organisation / Location / Status / Environment / Class / Owner / Maintenance Expires / IP / Manufacturer / Model / OS Name）を保存するとページを再読み込み。
+  * 詳細画面：行にカーソルを合わせると出る鉛筆（「編集」ボタンを押すと全項目に常に表示）→ 変更 →「保存」（または Enter。日本語変換を確定する Enter では保存しない）、「キャンセル」（または Esc）で取り消し。見出し・タイル・通知に出る項目（Name / Organisation / Location / Status / Environment / Class / Owner / Maintenance Expires / IP / Manufacturer / Model / OS Name）を保存するとページを再読み込み。
   * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→ 青い帯の「項目を一括編集」→ 項目と値を選んで「変更を保存」→ 画面内に変更内容の確認が出るので「確定して保存」。一度に最大 500 台。
   * 一括編集では値が既に同じデバイスは書き込まない（Edit Log を汚さない）。結果は「更新 / 変更なし / 失敗」の台数で表示。
   * 一括編集で選べない項目（1 台ごとに異なるはずのもの）：Name、IP、Serial、Hostname、DNS Hostname、FQDN、DNS FQDN、Service Number、Serial IMEI、Serial SIM、Unlock PIN、NMIS Name、OMK UUID、Asset Number、Asset Tag、Switch Port、Patch Panel Port。

@@ -206,6 +206,8 @@
     box.querySelector(".field-cancel").addEventListener("click", cancel);
     box.querySelector(".field-save").addEventListener("click", () => save(box));
     input.addEventListener("keydown", (e) => {
+      // isComposing: Enter that only confirms Japanese input must not save.
+      if (e.isComposing) return;
       if (e.key === "Enter") {
         e.preventDefault();
         save(box);

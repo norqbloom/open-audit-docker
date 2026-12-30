@@ -367,11 +367,20 @@
     });
   }
 
-  // Filter dropdowns apply on change; empty fields are left out of the URL.
+  // Filters: dropdowns apply on change, text fields on Enter; empty fields are left out of the URL.
+  const applyFilters = (form) => {
+    [...form.elements].forEach((el) => { if (el.name && !el.value) el.disabled = true; });
+    form.submit();
+  };
   document.querySelectorAll(".filter-select").forEach((sel) => {
-    sel.addEventListener("change", () => {
-      [...sel.form.elements].forEach((el) => { if (el.name && !el.value) el.disabled = true; });
-      sel.form.submit();
+    sel.addEventListener("change", () => applyFilters(sel.form));
+  });
+  document.querySelectorAll('#filter-form input[type="text"], #filter-form input:not([type])').forEach((input) => {
+    input.addEventListener("keydown", (e) => {
+      // isComposing: Enter that only confirms Japanese input must not apply the filter.
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      applyFilters(input.form);
     });
   });
 
