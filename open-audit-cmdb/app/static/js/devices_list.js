@@ -1,5 +1,7 @@
 /* Device list: Carbon data table. DataTables only loads pages from the server (/api/devices);
-   the toolbar, sort buttons, selection and pagination are Carbon components drawn here. */
+   the toolbar, sort buttons, selection and pagination are Carbon components drawn here.
+   Buttons, text fields, selects, checkboxes and notifications are @carbon/web-components (<cds-*>):
+   read their values from the element itself and listen to cds-checkbox-changed / cds-select-selected. */
 (function () {
   "use strict";
 
@@ -43,9 +45,8 @@
     render: (_, type, row) => {
       if (type !== "display") return "";
       const id = escapeHtml(row.id);
-      return `<div class="cds--checkbox--inline cds--checkbox-wrapper">` +
-        `<input type="checkbox" class="cds--checkbox row-select" id="sel-${id}" value="${id}"${selected.has(String(row.id)) ? " checked" : ""}>` +
-        `<label for="sel-${id}" class="cds--checkbox-label" aria-label="${escapeHtml(row.name)} を選択"></label></div>`;
+      return `<cds-checkbox class="row-select" id="sel-${id}" value="${id}" hide-label${selected.has(String(row.id)) ? " checked" : ""}>` +
+        `${escapeHtml(row.name || "(no name)")} を選択</cds-checkbox>`;
     },
   };
 
@@ -196,17 +197,17 @@
   // cells of hidden columns, so inputs for columns shown later are not in the DOM yet.
   let timer = null;
   document.addEventListener("input", (e) => {
-    const input = e.target.closest(".cmdb-column-search input[data-column]");
+    const input = e.target.closest(".cmdb-column-search cds-text-input[data-column]");
     if (!input) return;
     clearTimeout(timer);
     timer = setTimeout(() => table.column(`${input.dataset.column}:name`).search(input.value).draw(), 350);
   });
 
   // ---- Column chooser (Carbon popover with checkboxes) ----
-  document.querySelectorAll("#columns-menu input[data-column]").forEach((box) => {
+  document.querySelectorAll("#columns-menu cds-checkbox[data-column]").forEach((box) => {
     const col = table.column(`${box.dataset.column}:name`);
     box.checked = col.visible();
-    box.addEventListener("change", () => {
+    box.addEventListener("cds-checkbox-changed", () => {
       col.visible(box.checked);
       savedVisibility[box.dataset.column] = box.checked;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedVisibility));
@@ -250,7 +251,7 @@
       const active = selected.size > 0;
       batchBar.classList.toggle("cds--batch-actions--active", active);
       batchBar.setAttribute("aria-hidden", active ? "false" : "true");
-      batchBar.querySelectorAll("button").forEach((b) => (b.tabIndex = active ? 0 : -1));
+      batchBar.querySelectorAll("cds-button").forEach((b) => (b.tabIndex = active ? 0 : -1));
       toolbarContent.setAttribute("aria-hidden", active ? "true" : "false");
       document.getElementById("batch-count").textContent = `${selected.size} 件選択中`;
       const boxes = [...document.querySelectorAll("#devices-table tbody .row-select")];
@@ -259,13 +260,14 @@
       selectAll.indeterminate = !selectAll.checked && boxes.some((b) => b.checked);
     }
 
-    document.getElementById("devices-table").addEventListener("change", (e) => {
+    document.getElementById("devices-table").addEventListener("cds-checkbox-changed", (e) => {
       if (e.target.classList.contains("row-select")) {
         e.target.checked ? selected.add(e.target.value) : selected.delete(e.target.value);
         refreshSelectionUi();
       }
     });
-    selectAll.addEventListener("change", () => {
+    selectAll.addEventListener("cds-checkbox-changed", (e) => {
+      e.stopPropagation(); // the table listener above handles row checkboxes only
       document.querySelectorAll("#devices-table tbody .row-select").forEach((box) => {
         box.checked = selectAll.checked;
         selectAll.checked ? selected.add(box.value) : selected.delete(box.value);
@@ -284,19 +286,31 @@
 
     function renderValueInput() {
       const field = currentField();
-      let html;
+      let el;
       if (field && field.kind === "select") {
         const choices = field.options.map(([v, label]) => [v, label]);
         if (field.custom) choices.unshift(["", "(なし / クリア)"]);
-        html = `<div class="cds--select"><div class="cds--select-input__wrapper"><select id="bulk-value" class="cds--select-input">` +
-          choices.map(([v, label]) => `<option value="${escapeHtml(v)}">${escapeHtml(label)}</option>`).join("") +
-          `</select>${iconHtml("icon-chevron-down")}</div></div>`;
+        el = document.createElement("cds-select");
+        choices.forEach(([v, label], i) => {
+          const item = document.createElement("cds-select-item");
+          item.value = v;
+          item.textContent = label;
+          if (i === 0) item.selected = true;
+          el.append(item);
+        });
+        el.value = choices.length ? choices[0][0] : "";
+        el.setAttribute("label-text", "値");
       } else {
+        el = document.createElement("cds-text-input");
         const type = field && field.kind === "int" ? "number" : field && field.kind === "date" ? "date" : "text";
-        const extra = type === "number" ? ' min="0" step="1"' : ` maxlength="${field ? field.max_len : 1000}"`;
-        html = `<div class="cds--text-input__field-wrapper"><input id="bulk-value" type="${type}" class="cds--text-input" placeholder="空欄で値をクリア"${extra}></div>`;
+        el.setAttribute("type", type);
+        el.setAttribute("label", "値");
+        el.setAttribute("placeholder", "空欄で値をクリア");
+        el.setAttribute("size", "md");
+        if (type === "text") el.setAttribute("max-count", String(field ? field.max_len : 1000));
       }
-      valueWrap.innerHTML = html;
+      el.setAttribute("id", "bulk-value"); // cds-select has its own "id" property: set the attribute
+      valueWrap.replaceChildren(el);
     }
 
     // Saving takes two presses: the first shows what will change, the second applies it.
@@ -305,9 +319,9 @@
       applyBtn.textContent = "変更を保存";
       delete applyBtn.dataset.confirm;
     }
-    fieldSelect.addEventListener("change", () => { renderValueInput(); resetConfirm(); });
+    fieldSelect.addEventListener("cds-select-selected", () => { renderValueInput(); resetConfirm(); });
     valueWrap.addEventListener("input", resetConfirm);
-    valueWrap.addEventListener("change", resetConfirm);
+    valueWrap.addEventListener("cds-select-selected", resetConfirm);
 
     document.getElementById("bulk-edit").addEventListener("click", () => {
       document.getElementById("bulk-target-count").textContent = selected.size;
@@ -321,18 +335,13 @@
       const field = currentField();
       const input = document.getElementById("bulk-value");
       const value = input.value;
-      const shown = input.tagName === "SELECT" ? input.selectedOptions[0].textContent : value;
+      const item = input.tagName === "CDS-SELECT" ? [...input.querySelectorAll("cds-select-item")].find((i) => i.value === value) : null;
+      const shown = item ? item.textContent : value;
       const label = value === "" ? "（空欄）" : shown;
       const summary = `${selected.size} 台の「${field.label}」を ${label} に変更します。`;
       if (applyBtn.dataset.confirm !== summary) {
-        confirmBox.querySelector(".cds--inline-notification__title").textContent = summary;
-        let sub = confirmBox.querySelector(".cds--inline-notification__subtitle");
-        if (!sub) {
-          sub = document.createElement("div");
-          sub.className = "cds--inline-notification__subtitle";
-          confirmBox.querySelector(".cds--inline-notification__text-wrapper").appendChild(sub);
-        }
-        sub.textContent = "よろしければ「確定して保存」を押してください。";
+        confirmBox.querySelector('[slot="title"]').textContent = summary;
+        confirmBox.querySelector('[slot="subtitle"]').textContent = "よろしければ「確定して保存」を押してください。";
         confirmBox.classList.remove("cmdb-hidden");
         applyBtn.textContent = "確定して保存";
         applyBtn.dataset.confirm = summary;
@@ -368,20 +377,24 @@
   }
 
   // Filters: dropdowns apply on change, text fields on Enter; empty fields are left out of the URL.
-  const applyFilters = (form) => {
-    [...form.elements].forEach((el) => { if (el.name && !el.value) el.disabled = true; });
-    form.submit();
-  };
-  document.querySelectorAll(".filter-select").forEach((sel) => {
-    sel.addEventListener("change", () => applyFilters(sel.form));
-  });
-  document.querySelectorAll('#filter-form input[type="text"], #filter-form input:not([type])').forEach((input) => {
-    input.addEventListener("keydown", (e) => {
-      // isComposing: Enter that only confirms Japanese input must not apply the filter.
-      if (e.key !== "Enter" || e.isComposing) return;
-      e.preventDefault();
-      applyFilters(input.form);
+  const filterForm = document.getElementById("filter-form");
+  const applyFilters = () => {
+    const query = new URLSearchParams();
+    filterForm.querySelectorAll('input[type="hidden"], .filter-select, .filter-text').forEach((el) => {
+      const name = el.getAttribute("name");
+      if (name && el.value) query.set(name, el.value);
     });
+    const qs = query.toString();
+    window.location.href = `/devices${qs ? `?${qs}` : ""}`;
+  };
+  filterForm.addEventListener("cds-select-selected", (e) => {
+    if (e.target.classList.contains("filter-select")) applyFilters();
+  });
+  filterForm.addEventListener("keydown", (e) => {
+    // isComposing: Enter that only confirms Japanese input must not apply the filter.
+    if (e.key !== "Enter" || e.isComposing || !e.target.classList.contains("filter-text")) return;
+    e.preventDefault();
+    applyFilters();
   });
 
   // Remove one active filter chip.

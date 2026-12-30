@@ -2,7 +2,7 @@
     @carbon/web-components are <cds-*> tags (static/vendor/carbon/carbon-web-components.min.js); the
     others stay Carbon cds-- markup (static/vendor/carbon/carbon.min.css) until it does.
     Forms with <cds-button type="submit"> / <cds-text-input> are submitted by static/js/cmdb.js.
-    devices_list.html still uses _cds_legacy.html. -#}
+    -#}
 
 {#- InlineNotification (kind: success / error / warning / info) -#}
 {% macro notification(kind, title, subtitle='', role='status') -%}
@@ -19,9 +19,11 @@
 {%- endmacro %}
 
 {#- TextInput -#}
-{% macro text_input(name, label, value='', type='text', helper='', id='', attrs='') -%}
+{#- size: md (40px, forms) or sm (32px, the per-column search row). hide_label keeps the label for
+    screen readers only. -#}
+{% macro text_input(name, label, value='', type='text', helper='', id='', attrs='', size='md', hide_label=False) -%}
 <cds-text-input id="{{ id or 'f-' ~ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"
-  label="{{ label }}" helper-text="{{ helper }}" invalid-text="{{ label }}を入力してください。" size="md" {{ attrs|safe }}></cds-text-input>
+  label="{{ label }}" helper-text="{{ helper }}" invalid-text="{{ label }}を入力してください。" size="{{ size }}"{% if hide_label %} hide-label{% endif %} {{ attrs|safe }}></cds-text-input>
 {%- endmacro %}
 
 {#- Select (options: list of (value, label) pairs) -#}

@@ -142,23 +142,20 @@
       return unset ? `<span class="cmdb-unset">${cmdb.escapeHtml(unset)}</span>` : '<span class="cmdb-muted">—</span>';
     }
     let shown = value;
-    if (input.tagName === "SELECT") {
-      const opt = [...input.options].find((o) => o.value === value);
-      if (opt) shown = opt.textContent;
+    if (input.tagName === "CDS-SELECT") {
+      const item = [...input.querySelectorAll("cds-select-item")].find((o) => o.value === value);
+      if (item) shown = item.textContent;
     }
     return box.dataset.mono ? cmdb.mono(shown) : cmdb.escapeHtml(shown);
   }
-
-  const errorOf = (box) => box.parentElement.querySelector(".field-error");
 
   function setEditing(box, editing) {
     const input = box.querySelector(".field-input");
     box.querySelector(".field-display").classList.toggle("cmdb-hidden", editing);
     box.querySelector(".field-editor").classList.toggle("cmdb-hidden", !editing);
     box.querySelector(".field-actions").classList.toggle("cmdb-hidden", editing);
-    errorOf(box).textContent = "";
-    input.removeAttribute("data-invalid");
-    input.classList.remove("cds--text-input--invalid", "cds--select-input--invalid");
+    // The error is shown by the component itself (invalid + invalid-text), under the field.
+    input.invalid = false;
     if (editing) input.focus();
   }
 
@@ -186,9 +183,8 @@
         setTimeout(() => window.location.reload(), 600);
       }
     } catch (err) {
-      input.setAttribute("data-invalid", "true");
-      input.classList.add(input.tagName === "SELECT" ? "cds--select-input--invalid" : "cds--text-input--invalid");
-      errorOf(box).textContent = err.message;
+      input.invalidText = err.message;
+      input.invalid = true;
       cmdb.toast(`更新できませんでした: ${err.message}`, "error");
     } finally {
       saveBtn.disabled = false;

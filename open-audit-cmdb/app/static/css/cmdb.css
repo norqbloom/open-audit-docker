@@ -72,14 +72,13 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-status__icon { inline-size: 1rem; block-size: 1rem; flex: none; }
 
 /* ---- Notifications ------------------------------------------------------------------------ */
-.cmdb-notification.cds--inline-notification { max-inline-size: none; margin: 0; } /* _cds_legacy.html only */
 .cmdb-toast-region { position: fixed; inset-inline-end: 1rem; inset-block-end: 1rem; z-index: 9000; }
 
 /* ---- Forms -------------------------------------------------------------------------------- */
 .cmdb-form { display: flex; flex-direction: column; gap: 1.5rem; max-inline-size: 30rem; }
 .cmdb-form-actions { display: flex; flex-wrap: wrap; gap: 1px; }
 .cmdb-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; }
-.cmdb-filter-grid .cds--select-input, .cmdb-filter-grid .cds--text-input { inline-size: 100%; }
+.cmdb-filter-grid > cds-select, .cmdb-filter-grid > cds-text-input { display: block; min-inline-size: 0; }
 .cmdb-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
 /* ---- Attribute lists (Carbon structured list, label / value) ------------------------------ */
@@ -92,10 +91,10 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-attr > .field-display { flex: 1; min-inline-size: 0; }
 .cmdb-attr .field-actions { display: flex; margin: -0.5rem 0; flex: none; }
 .cmdb-attr .field-edit { visibility: hidden; }
-.cmdb-attrs .cds--structured-list-row:hover .field-edit, .cmdb-attr .field-edit:focus-visible, .cmdb-edit-mode .cmdb-attr .field-edit { visibility: visible; }
-.cmdb-attr .field-editor { flex: 1; min-inline-size: 0; display: flex; gap: 1px; margin: -0.5rem 0; }
-.cmdb-attr .field-editor .cds--text-input, .cmdb-attr .field-editor .cds--select-input { inline-size: 100%; }
-.cmdb-attr .field-editor .cds--form-item { flex: 1; min-inline-size: 0; }
+.cmdb-attrs .cds--structured-list-row:hover .field-edit, .cmdb-attr .field-edit:focus-within, .cmdb-edit-mode .cmdb-attr .field-edit { visibility: visible; }
+.cmdb-attr .field-editor { flex: 1; min-inline-size: 0; display: flex; align-items: flex-start; gap: 1px; margin: -0.5rem 0; }
+.cmdb-attr .field-editor > cds-text-input, .cmdb-attr .field-editor > cds-select { flex: 1; min-inline-size: 0; }
+/* Bulk edit: devices that failed (ID and reason, one per line). */
 .cmdb-field-error { color: var(--cds-text-error); font-size: 0.75rem; line-height: 1rem; letter-spacing: 0.32px; margin-block-start: 0.25rem; }
 .cmdb-field-error:empty { display: none; }
 
@@ -103,7 +102,7 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-table-scroll { overflow-x: auto; }
 .cmdb-table-scroll .cds--data-table th, .cmdb-table-scroll .cds--data-table td { white-space: nowrap; }
 .cmdb-column-search th { background: var(--cds-layer-01) !important; padding: 0.25rem 0.5rem !important; block-size: auto !important; }
-.cmdb-column-search .cds--text-input { min-inline-size: 6rem; }
+.cmdb-column-search cds-text-input { display: block; min-inline-size: 6rem; }
 .cmdb-table .oa-table-icon { inline-size: 1.25rem; block-size: 1.25rem; vertical-align: middle; }
 .cmdb-table td.cmdb-select-cell, .cmdb-table th.cmdb-select-cell { inline-size: 3rem; padding-inline: 1rem 0.5rem; }
 .cmdb-table .cds--table-sort { white-space: nowrap; }
@@ -117,6 +116,11 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 
 /* Popover menu (column chooser) */
 .cmdb-popover .cds--popover-content { padding: 1rem; max-block-size: 60vh; overflow-y: auto; min-inline-size: 16rem; }
+.cmdb-popover .cds--popover-content > cds-checkbox { display: block; }
+
+/* Bulk edit modal: <cds-button size="xl"> pairs fill the footer like Carbon's btn-set. */
+.cds--modal-footer > cds-button { flex: 1 1 50%; }
+.cds--modal-content > cds-select, .cds--modal-content #bulk-value-wrap > * { display: block; }
 
 /* ---- Modal (native <dialog> with Carbon modal styles) -------------------------------------- */
 dialog.cmdb-dialog { padding: 0; border: 0; background: transparent; max-inline-size: 100vw; max-block-size: 100vh; overflow: visible; }

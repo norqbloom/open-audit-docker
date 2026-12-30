@@ -17,6 +17,8 @@
 
 一覧では、古いマクロを**別の名前**で読み込む：`{% import "_cds_legacy.html" as cds_legacy %}` とし、`cds_legacy.checkbox(...)` のように呼ぶ。`base.html` が新しい `_cds.html` を `cds` の名前で読み込んでいるため、一覧でも `cds` で読み込むと、`{% block %}` の中では `base.html` 側（新しいマクロ）が使われてしまう（Jinja2 3 で確認。一括編集の確認の通知が出なくなった）。
 
+> **リポジトリでの補足（正本に未反映）:** デバイス一覧と詳細も移行したので、`_cds_legacy.html` は削除した。マクロに `size`（`md` または `sm`）と `hide_label` の引数を足した。一覧の列ごとの検索は `size='sm', hide_label=True`、詳細の項目編集は `hide_label=True` で呼ぶ。入力の誤りは部品の `invalid` と `invalid-text`（JavaScript では `invalid`・`invalidText`）で欄の下に出す。
+
 新しいマクロに集約しておけば、次期 v3 でフォーム部品の仕組みが変わるときも、直すのはここだけで済む。
 
 ```jinja

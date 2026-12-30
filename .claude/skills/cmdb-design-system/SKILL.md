@@ -27,7 +27,8 @@ description: CMDB Console のデザインシステム（IBM Carbon v11 準拠）
   - `<cds-button type="submit">` と `<cds-text-input>` の Enter は、それだけではフォームを送信しない。送信は `static/js/cmdb.js` の共通処理が行う（画面ごとに書かない）。
   - トーストは `cmdb.toast(message, kind)`、ヘッダー帯とメニューは `templates/base.html` だけに書く。
 - **ほかの部品**（表、タブ、タグ、タイル、パンくず、ページ送り、検索欄、構造化リスト、モーダル、ポップオーバー）は、説明に節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。勝手に `<cds-*>` へ置き換えない。
-- **デバイス一覧（`devices_list.html`）は、移行が終わるまで `_cds_legacy.html`（旧マクロ）を読み込む。** 一覧の JavaScript がチェックボックスの `change` や `cds--` のクラスに頼っているため。読み込むときは `{% import "_cds_legacy.html" as cds_legacy %}` と別の名前にする（`base.html` が新しいマクロを `cds` の名前で読み込んでいるため）。
+- デバイス一覧・詳細の本文も、ボタン・入力欄・選択欄・チェックボックス・通知は `<cds-*>` に移行済み（旧マクロの `_cds_legacy.html` は削除した）。JavaScript では値を部品から読み、変化は `cds-checkbox-changed`・`cds-select-selected` で受け取る。JavaScript で `cds-select` を作るときは `id` を `setAttribute` で付ける（`cds-select` には同じ名前のプロパティがあり、`el.id = …` では属性にならない）。
+- `cds-select` は値が空の項目（「すべて」「(なし)」）を選ばれた状態で表示できない（2.70.0）。`open-audit-cmdb/carbon/web-components.js` の修正で表示している（`reference/components/Select.md`）。
 - `cds-text-input` は `autocapitalize`・`spellcheck` を中の `<input>` に渡さない。`attrs` に書けば `cmdb.js` が写す（`reference/components/TextInput.md`）。
 - **同じ画面で、同じ部品を `<cds-*>` と `cds--` の両方で作らない。**
 - **読み込み**（すべて同梱。CDN は使わない。本番の環境に Node.js は入れない）:

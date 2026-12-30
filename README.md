@@ -15,7 +15,7 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
   * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS` で個別にアクセス制御できます。
   * **ログインとアカウント管理:** CMDB 独自のアカウント（管理者・編集者・閲覧者）でログインします。ユーザー名とパスワードのほか、管理者が登録したメールアドレスの Google アカウントでもログインできます（Google SSO、任意）。管理者は画面からアカウントを追加・変更・無効化・削除できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
-  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・ボタン・入力欄・選択欄・チェックボックス・通知は `@carbon/web-components` の `<cds-*>` タグ、表・タブ・タグ・タイル・パンくず・ページ送りなどはデザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
+  * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・ボタン・入力欄・選択欄・チェックボックス・通知は、全画面（デバイス一覧・詳細の本文を含む）で `@carbon/web-components` の `<cds-*>` タグ、表・タブ・タグ・タイル・パンくず・ページ送りなどはデザインシステムに Web Components での書き方ができるまで `@carbon/styles` のクラス名（`cds--`）を付けた HTML です。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
     * **デバイス一覧:** 左側に OS / Type / Organisation / カスタムフィールドの絞り込み、右側にサーバーサイド処理の DataTables（列ごとの検索・ソート・ページング・表示列の選択・CSV 出力）。
     * **デバイス詳細:** 左側の Summary / Hardware / Software / Settings アコーディオンからセクションを開く、標準 GUI と同じ配置です（Details / Fields / Disk / Memory / Network / Software / Audit Log / Change Log など約 60 セクション）。
     * デバイスやセクションのアイコンは、Open-AudIT コンテナ内の画像を Apache の `/oa/icons/` と `/oa/device_images/` で配信しています（CMDB 側にはコピーしていません）。
@@ -63,7 +63,7 @@ open-audit-docker/
 │       ├── edits.py                # デバイス情報・カスタムフィールド編集の入力チェック・一括更新
 │       ├── auth.py                 # ログイン・アカウント（SQLite）・権限・セッション・Google SSO
 │       ├── manage.py               # アカウント管理 CLI（最初の管理者の作成、パスワード再設定など）
-│       ├── templates/              # Jinja2 テンプレート（一覧・詳細・ログイン・アカウント設定・アカウント管理、_cds.html は Carbon 部品のマクロ、_cds_legacy.html は一覧だけが使う移行前のマクロ）
+│       ├── templates/              # Jinja2 テンプレート（一覧・詳細・ログイン・アカウント設定・アカウント管理、_cds.html は Carbon 部品のマクロ）
 │       └── static/                 # CSS・JS・同梱ライブラリ（vendor/README.md にライセンス一覧）
 └── scripts/
     └── audit_linux.sh              # Rocky Linux 対応済み監査スクリプト原本（GUI連携用）
@@ -158,7 +158,7 @@ Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目�
 ### 編集の仕様
 
 * **操作**
-  * 詳細画面：行にカーソルを合わせると出る鉛筆（「編集」ボタンを押すと全項目に常に表示）→ 変更 →「保存」（または Enter。日本語変換を確定する Enter では保存しない）、「キャンセル」（または Esc）で取り消し。見出し・タイル・通知に出る項目（Name / Organisation / Location / Status / Environment / Class / Owner / Maintenance Expires / IP / Manufacturer / Model / OS Name）を保存するとページを再読み込み。
+  * 詳細画面：行にカーソルを合わせると出る鉛筆（「編集」ボタンを押すと全項目に常に表示）→ 変更 →「保存」（または Enter。日本語変換を確定する Enter では保存しない。入力の誤りは欄のすぐ下に赤字で出る）、「キャンセル」（または Esc）で取り消し。見出し・タイル・通知に出る項目（Name / Organisation / Location / Status / Environment / Class / Owner / Maintenance Expires / IP / Manufacturer / Model / OS Name）を保存するとページを再読み込み。
   * 一覧：行をチェック（ページをまたいで保持、見出しのチェックで表示中のページを全選択）→ 青い帯の「項目を一括編集」→ 項目と値を選んで「変更を保存」→ 画面内に変更内容の確認が出るので「確定して保存」。一度に最大 500 台。
   * 一括編集では値が既に同じデバイスは書き込まない（Edit Log を汚さない）。結果は「更新 / 変更なし / 失敗」の台数で表示。
   * 一括編集で選べない項目（1 台ごとに異なるはずのもの）：Name、IP、Serial、Hostname、DNS Hostname、FQDN、DNS FQDN、Service Number、Serial IMEI、Serial SIM、Unlock PIN、NMIS Name、OMK UUID、Asset Number、Asset Tag、Switch Port、Patch Panel Port。

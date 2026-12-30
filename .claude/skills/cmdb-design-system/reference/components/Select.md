@@ -22,4 +22,9 @@
 {%- endmacro %}
 ```
 
-まだ移行していない画面（デバイス一覧・詳細など）は、移行が終わるまで従来の書き方を残す：`@carbon/styles` の `select`（`cds--select`・`cds--select-input__wrapper`・`cds--select-input`・`cds--select__arrow`、インライン型は `cds--select--inline`）。
+> **リポジトリでの補足（正本に未反映）:**
+> - `cds-select` は、値が空の項目（`empty_label` の「すべて」、カスタムフィールドの「(なし)」）を選ばれた状態で表示できない（2.70.0 で確認）。値が空だと、`placeholder` を付けていないのに存在しないプレースホルダーの項目を選ぼうとして、欄が空白に見える。`open-audit-cmdb/carbon/web-components.js` で `CDSSelect.prototype.updated` を包み、値が空なら空の項目を選ぶように直している（同梱の JS に入る）。
+> - JavaScript で `cds-select` を作るときは、`el.setAttribute("id", …)` で `id` を付ける。`cds-select` には中の `<select>` 用の `id` プロパティがあり、`el.id = …` では属性にならない。
+> - 変化は `change` ではなく `cds-select-selected` で受け取る。`optgroup` は `<cds-select-item-group label="…">` で書く。
+
+まだ移行していない画面は、移行が終わるまで従来の書き方を残す：`@carbon/styles` の `select`（`cds--select`・`cds--select-input__wrapper`・`cds--select-input`・`cds--select__arrow`、インライン型は `cds--select--inline`）。

@@ -31,39 +31,27 @@
             <span class="field-display">{{ display(f) }}</span>
             <div class="field-editor cmdb-hidden">
               {% if e.kind == 'select' %}
-              {% set values = e.options|map('first')|list %}
-              <div class="cds--form-item"><div class="cds--select"><div class="cds--select-input__wrapper">
-                <select class="cds--select-input field-input" aria-label="{{ f.label }}">
-                  {% if e.key.startswith('cf_') %}<option value="">(なし)</option>{% endif %}
-                  {% for opt_value, opt_label in e.options %}
-                  <option value="{{ opt_value }}"{% if opt_value == e.value %} selected{% endif %}>{{ opt_label }}</option>
-                  {% endfor %}
-                  {% if e.value not in values and (e.value or not e.key.startswith('cf_')) %}
-                  <option value="{{ e.value }}" selected>{{ f.value or e.value or '(なし)' }}（選択肢にない値）</option>
-                  {% endif %}
-                </select>
-                {{ icon('chevron--down', 'cds--select__arrow') }}
-              </div></div></div>
+              {%- set values = e.options|map('first')|list -%}
+              {%- set ns = namespace(options=[]) -%}
+              {%- for opt_value, opt_label in e.options %}{% set ns.options = ns.options + [(opt_value, opt_label)] %}{% endfor -%}
+              {%- if e.value not in values and (e.value or not e.key.startswith('cf_')) %}{% set ns.options = ns.options + [(e.value, (f.value or e.value or '(なし)') ~ '（選択肢にない値）')] %}{% endif -%}
+              {{ cds.select('', f.label, ns.options, e.value, id='edit-' ~ e.key, empty_label='(なし)' if e.key.startswith('cf_') else '', attrs='class="field-input" hide-label') }}
               {% else %}
-              <div class="cds--form-item"><div class="cds--text-input__field-wrapper">
-                <input type="{{ 'date' if e.kind == 'date' else ('number' if e.kind == 'int' else 'text') }}"
-                       class="cds--text-input field-input" value="{{ e.value }}" aria-label="{{ f.label }}"
-                       {% if e.kind == 'int' %}min="0" step="1"{% else %}maxlength="{{ e.max_len }}"{% endif %}>
-              </div></div>
+              {{ cds.text_input('', f.label, e.value, type=('date' if e.kind == 'date' else ('number' if e.kind == 'int' else 'text')), id='edit-' ~ e.key, hide_label=True,
+                                attrs='class="field-input"' ~ ('' if e.kind == 'int' else ' max-count="' ~ e.max_len ~ '"')) }}
               {% endif %}
-              <button type="button" class="cds--btn cds--btn--tertiary cds--btn--md field-save">保存</button>
-              <button type="button" class="cds--btn cds--btn--ghost cds--btn--md field-cancel">キャンセル</button>
+              <cds-button kind="tertiary" size="md" class="field-save">保存</cds-button>
+              <cds-button kind="ghost" size="md" class="field-cancel">キャンセル</cds-button>
             </div>
             <div class="field-actions">
-              {% if f.link %}<a class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only" href="{{ f.link }}" title="同じ {{ f.label }} のデバイス" aria-label="同じ {{ f.label }} のデバイス">{{ icon('link', 'cds--btn__icon') }}</a>{% endif %}
-              <button type="button" class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only field-edit" title="{{ f.label }} を編集" aria-label="{{ f.label }} を編集">{{ icon('edit', 'cds--btn__icon') }}</button>
+              {% if f.link %}<cds-button kind="ghost" size="sm" href="{{ f.link }}" link-role="link">{{ icon('link', slot='icon', label='同じ ' ~ f.label ~ ' のデバイス') }}</cds-button>{% endif %}
+              <cds-button kind="ghost" size="sm" class="field-edit" tooltip-text="{{ f.label }} を編集">{{ icon('edit', slot='icon') }}</cds-button>
             </div>
           </div>
-          <div class="cmdb-field-error field-error" role="alert"></div>
           {% else %}
           <div class="cmdb-attr">
             <span class="field-display">{{ display(f) }}</span>
-            {% if f.link %}<div class="field-actions"><a class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only" href="{{ f.link }}" title="同じ {{ f.label }} のデバイス" aria-label="同じ {{ f.label }} のデバイス">{{ icon('link', 'cds--btn__icon') }}</a></div>{% endif %}
+            {% if f.link %}<div class="field-actions"><cds-button kind="ghost" size="sm" href="{{ f.link }}" link-role="link">{{ icon('link', slot='icon', label='同じ ' ~ f.label ~ ' のデバイス') }}</cds-button></div>{% endif %}
           </div>
           {% endif %}
         </div>
@@ -107,8 +95,8 @@
     <h1 class="cmdb-page-header__title">{{ device.name }}</h1>
     <div class="cmdb-page-header__tags">{{ status_tag(device.status) }}{{ environment_tag(device.environment) }}{{ cds_tag('gray', device['class']) }}</div>
     <div class="cmdb-page-header__actions">
-      {% if oa_base_url %}<a class="cds--btn cds--btn--tertiary" href="{{ oa_base_url }}/index.php/devices/{{ device.id }}" target="_blank" rel="noopener">Open-AudIT で開く {{ icon('launch', 'cds--btn__icon') }}</a>{% endif %}
-      {% if can_edit %}<button type="button" class="cds--btn cds--btn--primary" id="edit-mode" aria-pressed="false">編集 {{ icon('edit', 'cds--btn__icon') }}</button>{% endif %}
+      {% if oa_base_url %}<cds-button kind="tertiary" href="{{ oa_base_url }}/index.php/devices/{{ device.id }}" target="_blank" rel="noopener" link-role="link">Open-AudIT で開く {{ icon('launch', slot='icon') }}</cds-button>{% endif %}
+      {% if can_edit %}<cds-button id="edit-mode" aria-pressed="false">編集 {{ icon('edit', slot='icon') }}</cds-button>{% endif %}
     </div>
   </div>
 </div>

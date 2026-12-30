@@ -19,4 +19,6 @@
 
 JavaScript で変化を受け取るときは、`change` ではなく `cds-checkbox-changed` を使う。
 
+> **リポジトリでの補足（正本に未反映）:** 一覧の表の行のチェックボックスも `<cds-checkbox class="row-select" hide-label>〇〇 を選択</cds-checkbox>` で書いた（DataTables の描画で作る）。「すべて選択」の途中の状態は `indeterminate` プロパティで出す。部品の中の `<input>` にも同じ `id` が付くので、テストで `#select-all` を数えると2つになる（`cds-checkbox#select-all` と書く）。
+
 まだ移行していない画面（デバイス一覧・詳細など）は、移行が終わるまで従来の書き方を残す：`@carbon/styles` の `checkbox`（`cds--checkbox-wrapper`・`cds--checkbox`・`cds--checkbox-label`・`cds--checkbox-label-text`）。表では `cds--table-column-checkbox`。
