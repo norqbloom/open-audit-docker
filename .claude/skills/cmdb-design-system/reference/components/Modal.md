@@ -13,7 +13,7 @@
 `<cds-modal>` を使う。ブラウザの `<dialog>` に `cds--modal-*` のクラス名を付けた手書きはしない。
 
 ```html
-<cds-modal id="bulk-modal" size="sm" enable-dialog-element prevent-close-on-click-outside aria-label="項目を一括編集">
+<cds-modal id="bulk-modal" size="sm" prevent-close-on-click-outside aria-label="項目を一括編集">
   <cds-modal-header>
     <cds-modal-close-button close-button-label="閉じる"></cds-modal-close-button>
     <cds-modal-label>デバイス</cds-modal-label>
@@ -34,7 +34,9 @@
 ```
 
 - 開閉は `modal.open = true / false`。閉じたときは `cds-modal-closed` が届く。
-- `enable-dialog-element` を付ける。中でブラウザの `<dialog>` を使うので、後ろの画面は押せず、フォーカスの閉じ込めと Esc をブラウザに任せられる（Tab で最後の項目の次はブラウザのアドレスバーなどに移り、また窓に戻る。ブラウザ標準の動き）。
+- `enable-dialog-element` は**付けない**。付けると中でブラウザの `<dialog>` を使うが、2.70.0 ではその位置が画面ではなくページの左上を基準になり、開いて欄にフォーカスが移るときにページ全体が上や横へスクロールしてしまう。また窓の高さの上限（画面の 72%）を超えて、窓の右上にスクロールバーが出ることがある（本番で確認）。
+- 付けない場合も、部品が画面全体を覆う面を出すので後ろの画面は押せず、Tab は窓の中だけを回り、Esc で閉じる。
+- 開いている間は後ろのページをスクロールさせない。`cmdb.js` が、`open` の付いた `cds-modal` があるあいだ `<body>` に Carbon のクラス `cds--body--with-modal-open`（`overflow: hidden`）を付ける（画面ごとには書かない）。
 - `prevent-close-on-click-outside` を付け、窓の外を押しても閉じないようにする（入力を失わないため）。閉じるのは Esc・×・「キャンセル」。
 - 開いたときに最初にフォーカスする欄には `data-modal-primary-focus` を付ける（付けないと Primary のボタンにフォーカスが行く）。閉じると、開いたボタンへフォーカスが戻る。
 - 「キャンセル」は `data-modal-close` を付けた `cds-modal-footer-button`（部品が閉じる）。2段階の保存は、Primary の文字（「変更を保存」→「確定して保存」）を JavaScript で書き換える。
@@ -46,6 +48,8 @@
 
 - [ ] 開くと最初の欄にフォーカスが行き、Esc・×・「キャンセル」で閉じ、閉じると開いたボタンにフォーカスが戻る
 - [ ] 窓の外を押しても閉じない。開いている間、後ろの画面は押せない
-- [ ] Tab で窓の中の欄とボタンを順に回れる
+- [ ] Tab で窓の中の欄とボタンを順に回れる（後ろの画面に出ない）
+- [ ] 開いたときにページの位置が動かず、開いている間は後ろのページがスクロールしない。閉じるとスクロールできる
+- [ ] 低い画面（ノート PC など）でも、窓の右上に余計なスクロールバーが出ない
 - [ ] 2段階の保存（1回目で確認の通知、2回目で保存）と、一部が失敗したときに窓の中に理由が出ることが今までどおり
 

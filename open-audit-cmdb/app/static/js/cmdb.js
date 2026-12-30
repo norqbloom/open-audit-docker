@@ -48,6 +48,16 @@ window.cmdb = (function () {
     region.replaceChildren(el);
   }
 
+  // ---- Modal (<cds-modal>, design system "CMDB Console": Modal) ----
+  // While a modal is open the page behind it must not scroll: add Carbon's own body class
+  // (overflow: hidden) whenever any <cds-modal> has the "open" attribute.
+  const syncModalScrollLock = () => {
+    document.body.classList.toggle("cds--body--with-modal-open", !!document.querySelector("cds-modal[open]"));
+  };
+  new MutationObserver(syncModalScrollLock).observe(document.documentElement, {
+    subtree: true, attributes: true, attributeFilter: ["open"],
+  });
+
   // ---- Popover (<cds-popover>, design system "CMDB Console": Popover) ----
   // The button with data-popover-toggle opens/closes it; the component closes it itself on Esc and on
   // a click outside (cds-popover-closed). The caret cannot be turned off with an attribute.
