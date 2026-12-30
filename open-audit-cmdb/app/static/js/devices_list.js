@@ -10,7 +10,6 @@
   const LENGTH_KEY = "cmdb.devices.pageLength";
   const PAGE_SIZES = [10, 25, 50, 100, 500];
   const escapeHtml = cmdb.escapeHtml;
-  const iconHtml = (id) => document.getElementById(id).innerHTML;
 
   function loadVisibility() {
     try {
@@ -136,40 +135,22 @@
   const countEl = document.getElementById("table-count");
   const pager = document.getElementById("pagination");
 
+  // Carbon pagination (<cds-pagination>); DataTables still loads the pages from the server.
+  const pagination = cmdb.createPagination(
+    PAGE_SIZES,
+    (page) => table.page(page - 1).draw("page"),
+    (size) => {
+      localStorage.setItem(LENGTH_KEY, size);
+      table.page.len(size).draw();
+    },
+  );
+  pager.append(pagination);
+
   function renderPagination() {
     const info = table.page.info();
-    const total = info.recordsDisplay;
-    const pages = Math.max(info.pages, 1);
-    const page = info.page + 1;
-    const start = total ? info.start + 1 : 0;
-    const end = info.end;
-    const sizeOptions = PAGE_SIZES.map((n) => `<option value="${n}"${n === info.length ? " selected" : ""}>${n}</option>`).join("");
-    const pageOptions = Array.from({ length: pages }, (_, i) => `<option value="${i}"${i + 1 === page ? " selected" : ""}>${i + 1}</option>`).join("");
-    const select = (id, cls, label, options) =>
-      `<div class="cds--select cds--select--inline ${cls}"><div class="cds--select-input--inline__wrapper"><div class="cds--select-input__wrapper">` +
-      `<select id="${id}" class="cds--select-input" aria-label="${label}">${options}</select>${iconHtml("icon-chevron-down")}</div></div></div>`;
-    pager.innerHTML =
-      `<div class="cds--pagination cmdb-pagination" aria-label="ページ送り">` +
-      `<div class="cds--pagination__left">` +
-      `<label class="cds--pagination__text" for="pg-size">表示件数:</label>` +
-      select("pg-size", "cds--select__item-count", "表示件数", sizeOptions) +
-      `<span class="cds--pagination__text cds--pagination__items-count">${start}–${end} 件 / ${total} 件</span>` +
-      `</div>` +
-      `<div class="cds--pagination__right">` +
-      select("pg-page", "cds--select__page-number", "ページ", pageOptions) +
-      `<span class="cds--pagination__text">/ ${pages} ページ</span>` +
-      `<div class="cds--pagination__control-buttons">` +
-      `<button type="button" class="cds--btn cds--btn--ghost cds--btn--icon-only cds--pagination__button cds--pagination__button--backward${page <= 1 ? " cds--btn--disabled" : ""}" id="pg-prev" aria-label="前のページ" title="前のページ"${page <= 1 ? " disabled" : ""}>${iconHtml("icon-chevron-left")}</button>` +
-      `<button type="button" class="cds--btn cds--btn--ghost cds--btn--icon-only cds--pagination__button cds--pagination__button--forward${page >= pages ? " cds--btn--disabled" : ""}" id="pg-next" aria-label="次のページ" title="次のページ"${page >= pages ? " disabled" : ""}>${iconHtml("icon-chevron-right")}</button>` +
-      `</div></div></div>`;
-    document.getElementById("pg-size").addEventListener("change", (e) => {
-      const len = parseInt(e.target.value, 10);
-      localStorage.setItem(LENGTH_KEY, len);
-      table.page.len(len).draw();
-    });
-    document.getElementById("pg-page").addEventListener("change", (e) => table.page(parseInt(e.target.value, 10)).draw("page"));
-    document.getElementById("pg-prev").addEventListener("click", () => table.page("previous").draw("page"));
-    document.getElementById("pg-next").addEventListener("click", () => table.page("next").draw("page"));
+    pagination.pageSize = info.length;
+    pagination.totalItems = info.recordsDisplay;
+    pagination.page = info.page + 1;
   }
 
   table.on("draw.dt", () => {
@@ -178,19 +159,12 @@
     renderPagination();
   });
 
+  // Carbon search (<cds-search>): typing and the clear button both send cds-search-input.
   const searchBox = document.getElementById("table-search");
-  const searchClear = document.getElementById("table-search-clear");
   let searchTimer = null;
-  searchBox.addEventListener("input", () => {
-    searchClear.classList.toggle("cds--search-close--hidden", !searchBox.value);
+  searchBox.addEventListener("cds-search-input", (e) => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => table.search(searchBox.value).draw(), 350);
-  });
-  searchClear.addEventListener("click", () => {
-    searchBox.value = "";
-    searchClear.classList.add("cds--search-close--hidden");
-    table.search("").draw();
-    searchBox.focus();
+    searchTimer = setTimeout(() => table.search(e.detail.value).draw(), 350);
   });
 
   // Per-column search inputs (second header row). Delegated: DataTables detaches the header

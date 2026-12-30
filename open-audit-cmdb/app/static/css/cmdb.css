@@ -2,7 +2,7 @@
  *
  * Components come from the Carbon Design System v11, following the "CMDB Console" design system:
  * UI shell, buttons, form fields and notifications are @carbon/web-components (<cds-*> tags,
- * vendor/carbon/carbon-web-components.min.js); tables, tabs, tags, tiles, breadcrumb, pagination and
+ * vendor/carbon/carbon-web-components.min.js); tables, tiles and attribute lists (structured list) and
  * the rest are cds-- markup styled by vendor/carbon/carbon.min.css (g10 theme, carbon/carbon.scss).
  * This file only arranges them (never restyles the inside of a <cds-*> tag) and uses Carbon's own
  * tokens (var(--cds-*)). */
@@ -106,8 +106,11 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-table .oa-table-icon { inline-size: 1.25rem; block-size: 1.25rem; vertical-align: middle; }
 .cmdb-table td.cmdb-select-cell, .cmdb-table th.cmdb-select-cell { inline-size: 3rem; padding-inline: 1rem 0.5rem; }
 .cmdb-table .cds--table-sort { white-space: nowrap; }
-.cmdb-pagination.cds--pagination { border-block-start: 1px solid var(--cds-border-subtle-01); }
+/* Pagination (<cds-pagination>) under a table: a full-width bar. */
+.cmdb-table-container > cds-pagination, #pagination > cds-pagination { display: block; }
 .cmdb-table-container .cds--table-toolbar { background: var(--cds-layer-01); }
+/* Search (<cds-search>) fills the free space of the table toolbar. */
+.cmdb-table-container .cds--toolbar-content > cds-search { flex: 1 1 auto; min-inline-size: 0; }
 .cmdb-table-container .cds--data-table-header { background: var(--cds-layer-01); }
 /* DataTables only provides data loading, paging and sorting; its own controls are not shown. */
 .cmdb-table-container .dt-container > :not(.dt-layout-table) { display: none; }
@@ -115,8 +118,8 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-table-container .dt-processing { display: none; }
 
 /* Popover menu (column chooser) */
-.cmdb-popover .cds--popover-content { padding: 1rem; max-block-size: 60vh; overflow-y: auto; min-inline-size: 16rem; }
-.cmdb-popover .cds--popover-content > cds-checkbox { display: block; }
+.cmdb-popover__body { padding: 1rem; max-block-size: 60vh; overflow-y: auto; min-inline-size: 16rem; }
+.cmdb-popover__body > cds-checkbox { display: block; }
 
 /* Bulk edit modal: <cds-button size="xl"> pairs fill the footer like Carbon's btn-set. */
 .cds--modal-footer > cds-button { flex: 1 1 50%; }

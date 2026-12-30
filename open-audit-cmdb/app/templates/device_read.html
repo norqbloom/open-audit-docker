@@ -116,18 +116,11 @@
   {% endfor %}
 </div>
 
-<div class="cds--tabs" id="device-tabs">
-  <div class="cds--tab--list" role="tablist" aria-label="デバイスの情報">
-    {% for t in tabs %}
-    <button type="button" role="tab" id="tab-{{ t.key }}" data-tab="{{ t.key }}" aria-controls="tabpanel-{{ t.key }}"
-            aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}"
-            class="cds--tabs__nav-item cds--tabs__nav-link{% if loop.first %} cds--tabs__nav-item--selected{% endif %}{% if not t.main and not t.side %} cds--tabs__nav-item--disabled{% endif %}"
-            {% if not t.main and not t.side %}disabled{% endif %}>
-      <div class="cds--tabs__nav-item-label-wrapper"><span class="cds--tabs__nav-item-label">{{ t.label }}{% if t.count is not none %} <span class="cmdb-muted">{{ t.count }}</span>{% endif %}</span></div>
-    </button>
-    {% endfor %}
-  </div>
-</div>
+<cds-tabs id="device-tabs" value="{{ tabs[0].key }}" aria-label="デバイスの情報">
+  {% for t in tabs %}
+  <cds-tab id="tab-{{ t.key }}" value="{{ t.key }}" target="tabpanel-{{ t.key }}"{% if not t.main and not t.side %} disabled{% endif %}>{{ t.label }}{% if t.count is not none %} <span class="cmdb-muted">{{ t.count }}</span>{% endif %}</cds-tab>
+  {% endfor %}
+</cds-tabs>
 
 <div id="device-panels" data-device-id="{{ device.id }}" data-section-tabs='{{ section_tabs|tojson }}'>
   {% for t in tabs %}
@@ -168,10 +161,6 @@
   {% endfor %}
 </div>
 {% include "_toast.html" %}
-<template id="icon-chevron-left">{{ icon('chevron--left', 'cds--btn__icon') }}</template>
-<template id="icon-chevron-right">{{ icon('chevron--right', 'cds--btn__icon') }}</template>
-<template id="icon-chevron-down">{{ icon('chevron--down', 'cds--select__arrow') }}</template>
-<template id="icon-search">{{ icon('search', 'cds--search-magnifier-icon') }}</template>
 {% endblock %}
 
 {% block scripts %}<script src="{{ static_url('vendor/jquery/jquery.min.js') }}" defer></script>

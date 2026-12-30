@@ -51,24 +51,20 @@
     </div>
     {% endif %}
     <div class="cds--toolbar-content" id="toolbar-content">
-      <div class="cds--search cds--search--lg cds--toolbar-search-container-persistent" role="search">
-        <div class="cds--search-magnifier" aria-hidden="true">{{ icon('search', 'cds--search-magnifier-icon') }}</div>
-        <label for="table-search" class="cds--label">名前・IP・FQDN で検索</label>
-        <input type="search" id="table-search" class="cds--search-input" placeholder="名前・IP・FQDN で検索" value="{{ q }}" autocomplete="off">
-        <button type="button" class="cds--search-close{% if not q %} cds--search-close--hidden{% endif %}" id="table-search-clear" aria-label="検索を消去" title="検索を消去">{{ icon('close') }}</button>
-      </div>
-      <span class="cds--popover-container cds--popover--drop-shadow cds--popover--bottom-end cmdb-popover">
+      <cds-search id="table-search" size="lg" label-text="名前・IP・FQDN で検索" placeholder="名前・IP・FQDN で検索"
+        close-button-label-text="検索を消去" value="{{ q }}" autocomplete="off"></cds-search>
+      <cds-popover id="columns-popover" align="bottom-right" drop-shadow>
         <cds-button kind="ghost" data-popover-toggle aria-expanded="false" aria-controls="columns-menu">表の設定 {{ icon('settings--adjust', slot='icon') }}</cds-button>
-        <span class="cds--popover" id="columns-menu" role="dialog" aria-label="表示する列">
-          <span class="cds--popover-content">
+        <cds-popover-content id="columns-menu" role="dialog" aria-label="表示する列">
+          <div class="cmdb-popover__body">
             <span class="cds--label">表示する列</span>
             {% for c in columns if c.key != 'icon' %}
             {{ cds.checkbox('col_' ~ c.key, c.label, id='col_' ~ c.key, attrs='data-column="' ~ c.key ~ '"') }}
             {% endfor %}
             <cds-button kind="ghost" size="sm" id="columns-reset">標準に戻す</cds-button>
-          </span>
-        </span>
-      </span>
+          </div>
+        </cds-popover-content>
+      </cds-popover>
       <cds-button kind="ghost" id="export-csv" href="/devices/export.csv" link-role="link">CSV で書き出す {{ icon('download', slot='icon') }}</cds-button>
     </div>
   </section>
@@ -139,10 +135,6 @@
 {% endif %}
 {% include "_toast.html" %}
 
-{# Icons for the pagination and cells drawn by JavaScript #}
-<template id="icon-chevron-left">{{ icon('chevron--left', 'cds--btn__icon') }}</template>
-<template id="icon-chevron-right">{{ icon('chevron--right', 'cds--btn__icon') }}</template>
-<template id="icon-chevron-down">{{ icon('chevron--down', 'cds--select__arrow') }}</template>
 
 <script id="devices-config" type="application/json">{{ {
   "canEdit": can_edit,

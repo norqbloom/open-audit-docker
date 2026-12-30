@@ -66,30 +66,49 @@ window.cmdb = (function () {
     if (e.target.tagName === "DIALOG" && e.target._returnFocus) e.target._returnFocus.focus();
   }, true);
 
-  // ---- Popover (Carbon popover; toggled by a button with aria-controls) ----
+  // ---- Popover (<cds-popover>, design system "CMDB Console": Popover) ----
+  // The button with data-popover-toggle opens/closes it; the component closes it itself on Esc and on
+  // a click outside (cds-popover-closed). The caret cannot be turned off with an attribute.
+  customElements.whenDefined("cds-popover").then(() => {
+    document.querySelectorAll("cds-popover").forEach((popover) => { popover.caret = false; });
+  });
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest("[data-popover-toggle]");
-    document.querySelectorAll(".cds--popover-container.cds--popover--open").forEach((container) => {
-      if (!container.contains(e.target)) {
-        container.classList.remove("cds--popover--open");
-        const t = container.querySelector("[data-popover-toggle]");
-        if (t) t.setAttribute("aria-expanded", "false");
-      }
-    });
-    if (trigger) {
-      const container = trigger.closest(".cds--popover-container");
-      const open = container.classList.toggle("cds--popover--open");
-      trigger.setAttribute("aria-expanded", open ? "true" : "false");
-    }
+    const popover = trigger && trigger.closest("cds-popover");
+    if (!popover) return;
+    popover.open = !popover.open;
+    trigger.setAttribute("aria-expanded", popover.open ? "true" : "false");
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    document.querySelectorAll(".cds--popover-container.cds--popover--open").forEach((container) => {
-      container.classList.remove("cds--popover--open");
-      const t = container.querySelector("[data-popover-toggle]");
-      if (t) { t.setAttribute("aria-expanded", "false"); t.focus(); }
-    });
+  document.addEventListener("cds-popover-closed", (e) => {
+    const trigger = e.target.querySelector("[data-popover-toggle]");
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
   });
+
+  // ---- Pagination (<cds-pagination>, design system "CMDB Console": Pagination) ----
+  // The status texts can only be set as functions. Call once for each pagination a page creates.
+  function paginationText(el) {
+    el.formatStatusWithDeterminateTotal = ({ start, end, count }) => `${start}–${end} 件 / ${count} 件`;
+    el.formatSupplementalText = ({ count }) => `/ ${count} ページ`;
+    el.formatLabelText = ({ count }) => `ページ（全 ${count} ページ）`;
+  }
+
+  // Creates a <cds-pagination> with the page-size choices, Japanese texts and the two events wired.
+  function createPagination(sizes, onPage, onSize) {
+    const el = document.createElement("cds-pagination");
+    el.setAttribute("items-per-page-text", "表示件数:");
+    el.setAttribute("backward-text", "前のページ");
+    el.setAttribute("forward-text", "次のページ");
+    sizes.forEach((size) => {
+      const item = document.createElement("cds-select-item");
+      item.value = String(size);
+      item.textContent = String(size);
+      el.append(item);
+    });
+    paginationText(el);
+    el.addEventListener("cds-pagination-changed-current", (e) => onPage(e.detail.page));
+    el.addEventListener("cds-page-sizes-select-changed", (e) => onSize(e.detail.pageSize));
+    return el;
+  }
 
   // ---- Forms: cds-button / cds-text-input do not submit the surrounding <form> by themselves ----
   // (design system "CMDB Console": TextInput, "フォームの送信"; checked with @carbon/web-components 2.70.0)
@@ -176,5 +195,5 @@ window.cmdb = (function () {
   const mono = (value) => (value ? `<span class="cmdb-mono">${escapeHtml(value)}</span>` : EMPTY);
   const text = (value) => (value === null || value === undefined || value === "" ? EMPTY : escapeHtml(value));
 
-  return { postJSON, toast, escapeHtml, statusIndicator, environmentTag, mono, text, openDialog, closeDialog };
+  return { postJSON, toast, escapeHtml, statusIndicator, environmentTag, mono, text, openDialog, closeDialog, paginationText, createPagination };
 })();

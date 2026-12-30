@@ -22,15 +22,16 @@ description: CMDB Console のデザインシステム（IBM Carbon v11 準拠）
 
 `open-audit-cmdb/app/templates/` の Jinja2 テンプレートで画面を作る。React と htmx は使わない。動きは `app/static/js/` の素の JavaScript。
 
-- **部品は `@carbon/web-components` の `<cds-*>` タグ**で書く。対象は、部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Breadcrumb、Link、Button、TextInput、Select、Checkbox、Tag、InlineNotification、Toast）。
+- **部品は `@carbon/web-components` の `<cds-*>` タグ**で書く。対象は、部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Breadcrumb、Link、Tabs、Pagination、Button、Search、TextInput、Select、Checkbox、Tag、InlineNotification、Toast、Popover）。
   - フォーム部品と通知は画面に直接書かず、`templates/_cds.html` のマクロ（`text_input`・`select`・`checkbox`・`notification`・`messages`）を呼ぶ。
   - `<cds-button type="submit">` と `<cds-text-input>` の Enter は、それだけではフォームを送信しない。送信は `static/js/cmdb.js` の共通処理が行う（画面ごとに書かない）。
   - トーストは `cmdb.toast(message, kind)`、ヘッダー帯とメニューは `templates/base.html` だけに書く。
   - パンくずは `_cds.html` の `breadcrumb`（`page_header`）、タグは `cds_tag`・`status_tag`・`environment_tag`（`app/ui.py`）と `cmdb.environmentTag`、リンクは `<cds-link>`。
-- **ほかの部品**（表、タブ、ページ送り、検索欄、構造化リスト、モーダル、ポップオーバー）は、説明に節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。勝手に `<cds-*>` へ置き換えない。
-- **タイル（白い面）は `cds--tile` のまま。** `<cds-tile>` には移さない（利用者が決定。`reference/README.md` の「サーバー描画の画面での決まり」）。
+  - 表の下のページ送りは `cmdb.createPagination(sizes, onPage, onSize)`（日本語の文は `cmdb.paginationText`）、小窓は `<cds-popover>` と `data-popover-toggle` を付けたボタン（開閉は `cmdb.js`）。
+- **ほかの部品**（表、モーダル）は、説明に節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。勝手に `<cds-*>` へ置き換えない。
+- **タイル（白い面）と属性の表（StructuredList）は `cds--tile`・`cds--structured-list` のまま。** `<cds-tile>`・`<cds-structured-list>` には移さない（利用者が決定。`reference/README.md` の「サーバー描画の画面での決まり」）。
 - デバイス一覧・詳細の本文も、ボタン・入力欄・選択欄・チェックボックス・通知は `<cds-*>` に移行済み（旧マクロの `_cds_legacy.html` は削除した）。JavaScript では値を部品から読み、変化は `cds-checkbox-changed`・`cds-select-selected` で受け取る。JavaScript で `cds-select` を作るときは `id` を `setAttribute` で付ける（`cds-select` には同じ名前のプロパティがあり、`el.id = …` では属性にならない）。
-- `cds-select` は値が空の項目（「すべて」「(なし)」）を選ばれた状態で表示できない（2.70.0）。`open-audit-cmdb/carbon/web-components.js` の修正で表示している（`reference/components/Select.md`）。
+- `cds-select` は値が空の項目（「すべて」「(なし)」）を選ばれた状態で表示できない、`cds-tabs` は矢印キーのあとの Enter・Space で最初のタブに戻る（どちらも 2.70.0）。`open-audit-cmdb/carbon/web-components.js` の修正で直している（`reference/components/Select.md`・`Tabs.md`）。
 - `cds-text-input` は `autocapitalize`・`spellcheck` を中の `<input>` に渡さない。`attrs` に書けば `cmdb.js` が写す（`reference/components/TextInput.md`）。
 - **同じ画面で、同じ部品を `<cds-*>` と `cds--` の両方で作らない。**
 - **読み込み**（すべて同梱。CDN は使わない。本番の環境に Node.js は入れない）:

@@ -14,6 +14,12 @@ import '@carbon/web-components/es/components/breadcrumb/breadcrumb-link.js';
 import '@carbon/web-components/es/components/tag/tag.js';
 import '@carbon/web-components/es/components/tag/dismissible-tag.js';
 import '@carbon/web-components/es/components/link/link.js';
+import '@carbon/web-components/es/components/tabs/tabs.js';
+import '@carbon/web-components/es/components/tabs/tab.js';
+import '@carbon/web-components/es/components/search/search.js';
+import '@carbon/web-components/es/components/pagination/pagination.js';
+import '@carbon/web-components/es/components/popover/popover.js';
+import '@carbon/web-components/es/components/popover/popover-content.js';
 
 // Fix for cds-select 2.70.0: an item with an empty value ("すべて", "(なし)") cannot be shown as the
 // selected one. When the value is empty, CDSSelect.updated() selects its placeholder option, which
@@ -27,4 +33,15 @@ CDSSelect.prototype.updated = function updated(changedProperties) {
   if (changedProperties.has('value') && !this.value && select && [...select.options].some((o) => o.value === '')) {
     select.value = '';
   }
+};
+
+// Fix for cds-tabs 2.70.0 (automatic selection): after moving with the arrow keys, Enter or Space
+// selected the tab that was selected first, because selecting a tab did not move the component's
+// "highlighted" mark. Move it every time a tab is selected (mouse, arrow keys, Home, End).
+import CDSTabs from '@carbon/web-components/es/components/tabs/tabs.js';
+
+const originalSelectItem = CDSTabs.prototype._handleUserInitiatedSelectItem;
+CDSTabs.prototype._handleUserInitiatedSelectItem = function handleUserInitiatedSelectItem(item, interactionType) {
+  originalSelectItem.call(this, item, interactionType);
+  if (this.selectionMode !== 'manual' && item && !item.disabled) this.resetHighlighted(item);
 };
