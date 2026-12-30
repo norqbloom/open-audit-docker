@@ -123,6 +123,10 @@ cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 
 
 /* ---- Modal (<cds-modal>): spacing of our own content inside the body ---------------------- */
+/* Fix for cds-modal-header 2.70.0 (the one exception to "never restyle a <cds-*> tag"): the header
+   is a scroll box (overflow-y: auto) and the grid makes it 1/64px shorter than its content, so Windows
+   showed a scrollbar next to the close button. Our titles are one line: let it overflow instead. */
+cds-modal-header { overflow-y: visible; }
 .cmdb-modal__body { display: flex; flex-direction: column; gap: 1rem; }
 .cmdb-modal__body > p { margin: 0; }
 
