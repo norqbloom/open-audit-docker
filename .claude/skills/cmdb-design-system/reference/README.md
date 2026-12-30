@@ -124,9 +124,10 @@ Open-AudIT の状態との対応：Production＝稼働中、Maintenance＝保守
 サーバー描画の画面での決まり：
 
 - 部品は `<cds-*>` タグ、色・文字・テーマなどページ全体の土台は `@carbon/styles`（g10 テーマ）。同じ部品を両方で作らない。
-- `<cds-*>` タグで書くのは、各部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Breadcrumb、Link、Tabs、Pagination、Button、Search、TextInput、Select、Checkbox、Tag、InlineNotification、Toast、Modal、Popover）。ほかの部品は、節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。
+- `<cds-*>` タグで書くのは、各部品の説明に「実装（`@carbon/web-components`）」の節があるものだけ（UIShell、Breadcrumb、Link、Tabs、Pagination、Button、Search、TextInput、Select、Checkbox、Tag、InlineNotification、Toast、Modal、Popover）。ほかの部品（表・タイル・属性の表）は Carbon のクラス名（`cds--`）を付けた HTML で書く。
 - **タイル（白い面）は `<cds-tile>` に移さず、`cds--tile` のクラス名で書く。** `<cds-tile>` は内側に 16px の余白を持ち、部品の中の見た目は上書きしない決まりのため、属性の表や区切りの線を面の端まで届かせる今の形にできない。動きのない白い面なので、部品にしても得るものが少ない（2026-12 に利用者が決定）。
 - **属性の表（StructuredList）は `<cds-structured-list>` に移さず、`cds--structured-list` のクラス名で書く。** `<cds-structured-list>` は行の上下の余白が大きく（1行が約 36px から約 49px）、部品の中の見た目は上書きしない決まりのため、属性を詰めて一覧できる今の形にできない（2026-12 に利用者が決定）。
+- **表（DataTable）は `<cds-table>` に移さず、`cds--data-table` のクラス名で書く。** `<cds-table>` は見出しの行が1本だけの前提で、列ごとの検索の行（列を指定した絞り込みと、その組み合わせ）を置けない。またサーバー側のページ送り・並べ替え・検索では、部品が表示中の行だけを自分で並べ替え・絞り込む動きを止める工夫が要る。列ごとの検索は台帳として機器を特定するのに使うため残す（2026-12 に利用者が決定。試作で確認）。
 - JS は使う部品だけをまとめて画面と一緒に置き、CDN は使わない。本番の環境に Node.js は入れない。
 - バージョンは `@carbon/web-components` 2.70.0 と `@carbon/styles` 1.122.0 をそろえて使う。
 

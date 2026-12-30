@@ -28,9 +28,8 @@ description: CMDB Console のデザインシステム（IBM Carbon v11 準拠）
   - トーストは `cmdb.toast(message, kind)`、ヘッダー帯とメニューは `templates/base.html` だけに書く。
   - パンくずは `_cds.html` の `breadcrumb`（`page_header`）、タグは `cds_tag`・`status_tag`・`environment_tag`（`app/ui.py`）と `cmdb.environmentTag`、リンクは `<cds-link>`。
   - 表の下のページ送りは `cmdb.createPagination(sizes, onPage, onSize)`（日本語の文は `cmdb.paginationText`）、小窓は `<cds-popover>` と `data-popover-toggle` を付けたボタン（開閉は `cmdb.js`）。
-- **ほかの部品**（表）は、説明に節ができるまで Carbon のクラス名（`cds--`）を付けた HTML のままにする。勝手に `<cds-*>` へ置き換えない。
 - 窓（モーダル）は `<cds-modal prevent-close-on-click-outside>`（`enable-dialog-element` は付けない。開くとページがスクロールするため）。最初にフォーカスする欄に `data-modal-primary-focus`、開閉は `modal.open`。開いている間の後ろのスクロール止めは `cmdb.js` が行う。閉じるボタンの横にスクロールバーが出る不具合は `cmdb.css` の `cds-modal-header { overflow-y: visible; }` で直している（部品の見た目を上書きしない決まりのただ一つの例外。`reference/components/Modal.md`）。
-- **タイル（白い面）と属性の表（StructuredList）は `cds--tile`・`cds--structured-list` のまま。** `<cds-tile>`・`<cds-structured-list>` には移さない（利用者が決定。`reference/README.md` の「サーバー描画の画面での決まり」）。
+- **表（DataTable）・タイル（白い面）・属性の表（StructuredList）は `cds--data-table`・`cds--tile`・`cds--structured-list` のまま。** `<cds-table>`・`<cds-tile>`・`<cds-structured-list>` には移さない（利用者が決定。表は列ごとの検索の行を保つため。`reference/README.md` の「サーバー描画の画面での決まり」）。表のデータの読み込み・ページング・並べ替えは DataTables（と、その動作に必要な jQuery）に任せる。
 - デバイス一覧・詳細の本文も、ボタン・入力欄・選択欄・チェックボックス・通知は `<cds-*>` に移行済み（旧マクロの `_cds_legacy.html` は削除した）。JavaScript では値を部品から読み、変化は `cds-checkbox-changed`・`cds-select-selected` で受け取る。JavaScript で `cds-select` を作るときは `id` を `setAttribute` で付ける（`cds-select` には同じ名前のプロパティがあり、`el.id = …` では属性にならない）。
 - `cds-select` は値が空の項目（「すべて」「(なし)」）を選ばれた状態で表示できない、`cds-tabs` は矢印キーのあとの Enter・Space で最初のタブに戻る（どちらも 2.70.0）。`open-audit-cmdb/carbon/web-components.js` の修正で直している（`reference/components/Select.md`・`Tabs.md`）。
 - `cds-text-input` は `autocapitalize`・`spellcheck` を中の `<input>` に渡さない。`attrs` に書けば `cmdb.js` が写す（`reference/components/TextInput.md`）。
