@@ -15,7 +15,7 @@
 
 ただし**デバイス一覧（`devices_list.html`）は、まだ新しいマクロに替えない**。一覧の JavaScript が、チェックボックスの `change` や通知の `cds--` クラスに頼っているため。今の `_cds.html` を `_cds_legacy.html` として残し、一覧だけがそれを読み込む。一覧を移行するときに削除する。
 
-> **リポジトリでの補足（正本に未反映）:** 一覧では `{% import "_cds_legacy.html" as cds_legacy %}` のように**別の名前**で読み込み、`cds_legacy.checkbox(...)` と呼ぶ。`base.html` が新しい `_cds.html` を `cds` の名前で読み込んでいるため、同じ `cds` で読み込むと `{% block %}` の中では `base.html` 側が使われ、一覧に新しいマクロの HTML が出てしまう（一括編集の確認の通知が出なくなるなど、Jinja2 3 で確認）。
+一覧では、古いマクロを**別の名前**で読み込む：`{% import "_cds_legacy.html" as cds_legacy %}` とし、`cds_legacy.checkbox(...)` のように呼ぶ。`base.html` が新しい `_cds.html` を `cds` の名前で読み込んでいるため、一覧でも `cds` で読み込むと、`{% block %}` の中では `base.html` 側（新しいマクロ）が使われてしまう（Jinja2 3 で確認。一括編集の確認の通知が出なくなった）。
 
 新しいマクロに集約しておけば、次期 v3 でフォーム部品の仕組みが変わるときも、直すのはここだけで済む。
 
@@ -77,13 +77,14 @@ document.addEventListener("keydown", (e) => {
 - `required` は、上の処理が送信前に確かめる。空なら `invalid-text` を表示し、その欄へ移動する。`<form novalidate>` を付けたフォーム（ログイン）では確かめない。
 - `minlength` とメールアドレスの形式は、ブラウザ側では確かめられない。**サーバー側のチェックを正とし**、結果は InlineNotification で出す。`helper` に条件（「10 文字以上」など）を書く。
 - `required-validity-message` は画面に表示されないので使わない。文言は `invalid-text` に書く。
-- 値を JavaScript で読むときは、`document.querySelector("#f-username").value` のように部品から読む。中の `<input>` を探さない。
+- 値を JavaScript で読むときは、`document.querySelector("#f-username").value` のように部品から読む。中の `<input>` を探さない（例外は下の「大文字の自動変換・スペルチェック」だけ）。
 
 ### 大文字の自動変換・スペルチェック
 
-> **リポジトリでの補足（正本に未反映）:** `cds-text-input` は `autocapitalize` と `spellcheck` を中の `<input>` に渡さない（2.70.0 で確認。`autocomplete`・`autofocus` は渡す）。このままでは、スマホでユーザー名の先頭が大文字になる。`attrs` に `autocapitalize="none" spellcheck="false"` を書いておき、`cmdb.js` の次の処理で中の `<input>` に写す（画面ごとには書かない）。
+`cds-text-input` は `autocapitalize` と `spellcheck` を中の `<input>` に渡さない（2.70.0 で確認。`autocomplete` と `autofocus` は渡す）。そのままでは、スマホでユーザー名の先頭が大文字になる。ユーザー名やメールアドレスの欄では、`attrs` に `autocapitalize="none" spellcheck="false"` を書き、`cmdb.js` に次の処理を1か所だけ置いて中の `<input>` に写す。画面ごとには書かない。
 
 ```js
+// cds-text-input does not pass autocapitalize / spellcheck to its inner <input> (2.70.0).
 customElements.whenDefined("cds-text-input").then(() => {
   document.querySelectorAll("cds-text-input[autocapitalize], cds-text-input[spellcheck]").forEach(async (field) => {
     await field.updateComplete;
