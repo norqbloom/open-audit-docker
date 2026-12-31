@@ -91,4 +91,5 @@ React で別の画面を作る場合は、`@carbon/react`・`@carbon/icons-react
 - [ ] 文字のコントラストが 4.5:1 以上（黄色 `support-warning` を文字色に使っていない）
 - [ ] ボタン・リンク・入力にキーボードで届き、フォーカス枠が見える
 - [ ] 空・読み込み中・エラーのときの表示がある
+- [ ] JS を読み込む前に部品の文字や窓が見えない（`cmdb.css` の `:not(:defined)` の決まり。新しいタグは同梱の JS で定義されるようにした）
 - [ ] 新しい部品の JS・CSS は同梱した（CDN を使っていない）。バージョンは `@carbon/web-components` 2.70.0・`@carbon/styles` 1.122.0

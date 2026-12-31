@@ -16,9 +16,14 @@ body.cmdb-body { background: var(--cds-background); }
 .cmdb-label { font-size: 0.75rem; line-height: 1rem; letter-spacing: 0.32px; color: var(--cds-text-secondary); }
 .cmdb-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* ---- Before the web components load ------------------------------------------------------ */
+/* Until a <cds-*> tag is defined only its text shows, unstyled (the bulk edit window, the select
+   options, the "表の設定" panel, ...). Keep every one hidden until the bundle has defined it, and
+   take the window and the popover panel out of the layout so nothing moves when they disappear. */
+:not(:defined) { visibility: hidden; }
+cds-modal:not(:defined), cds-popover-content:not(:defined) { display: none; }
+
 /* ---- UI shell (<cds-header>, <cds-side-nav>) ---------------------------------------------- */
-/* Until the components are defined only their text would show, unstyled. */
-cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
 .cmdb-header__user { color: var(--cds-text-secondary); padding-inline: 1rem; align-self: center; white-space: nowrap; font-size: 0.875rem; letter-spacing: 0.16px; }
 .cmdb-header__form { display: contents; }
 .cmdb-content {

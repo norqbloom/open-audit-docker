@@ -59,6 +59,30 @@ test.describe('ヘッダー帯とメニュー（管理者）', () => {
   });
 });
 
+test.describe('部品の読み込み前後', () => {
+  test.use({ storageState: h.stateFile('editor') });
+
+  test('JS を読み込む前は部品を出さず（一括編集の窓が一瞬見えない）、読み込み後は定義されていないタグが残らない', async ({ page }) => {
+    // hold the web components bundle back to see the page as it is before the <cds-*> tags are defined
+    let release;
+    const held = new Promise((ok) => { release = ok; });
+    await page.route('**/carbon-web-components.min.js*', async (r) => { await held; await r.continue(); });
+    const nav = page.goto('/devices');
+    await page.waitForSelector('#bulk-modal', { state: 'attached' });
+    expect(await page.evaluate(() => customElements.get('cds-modal'))).toBeUndefined();
+    expect(await page.$eval('#bulk-modal', (e) => e.getBoundingClientRect().height)).toBe(0);
+    await expect(page.locator('#bulk-modal')).toBeHidden();
+    await expect(page.locator('#columns-popover cds-popover-content')).toBeHidden();
+    release();
+    await nav;
+    await page.waitForSelector('#devices-table tbody tr td cds-link');
+    const undefinedTags = await page.evaluate(() => [...new Set([...document.querySelectorAll('*')]
+      .filter((e) => e.localName.includes('-') && !customElements.get(e.localName)).map((e) => e.localName))]);
+    expect(undefinedTags).toEqual([]);
+    expect(await page.$eval('#bulk-modal', (e) => e.open)).toBe(false);
+  });
+});
+
 test.describe('トーストと表示の部品', () => {
   test.use({ storageState: h.stateFile('editor') });
 
