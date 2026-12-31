@@ -55,7 +55,7 @@ RUN a2enmod rewrite ssl headers authz_host auth_basic proxy proxy_http \
     && a2dissite 000-default default-ssl \
     && printf "ServerTokens Prod\nServerSignature Off\n" > /etc/apache2/conf-available/security-hardening.conf \
     && a2enconf security-hardening \
-    && mkdir -p /var/www/certbot/.well-known/acme-challenge /etc/apache2/auth
+    && mkdir -p /var/www/certbot/.well-known/acme-challenge
 
 # 更新済みSSL証明書を反映するための日次Apacheリロード
 RUN printf "0 4 * * * root /usr/sbin/apache2ctl graceful >/dev/null 2>&1\n" > /etc/cron.d/apache-ssl-reload \

@@ -17,9 +17,8 @@ logs/
 *.bak
 *.log
 
-# Basic認証ファイル
-auth/*
-!auth/.gitkeep
+# 廃止した Basic 認証のファイル（古い環境に残っていてもコミットしない）
+auth/
 
 # Python
 __pycache__/

@@ -45,10 +45,11 @@ services:
       - oa_attachments:/usr/local/open-audit/app/Attachments
       - oa_writable:/usr/local/open-audit/writable
       - oa_custom_images:/usr/local/open-audit/public/custom_images
-      - ./auth:/etc/apache2/auth:ro
       - ./scripts/audit_linux.sh:/usr/local/open-audit/other/audit_linux.sh:ro
 
   open-audit-cmdb:
+    # CMDB は任意。.env の COMPOSE_PROFILES に cmdb を書いたときだけ起動する（後から有効にするなら ./enable-cmdb.sh）。
+    profiles: ["cmdb"]
     build:
       context: ./open-audit-cmdb
     container_name: open-audit-cmdb

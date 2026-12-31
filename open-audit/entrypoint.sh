@@ -8,12 +8,27 @@ set -euo pipefail
 : "${DB_PASS:?DB_PASS must be set in .env}"
 : "${ALLOWED_IPS:=all}"
 : "${AUDIT_ALLOWED_IPS:=all}"
-: "${ENABLE_BASIC_AUTH:=false}"
+: "${COMPOSE_PROFILES:=}"
 : "${CMDB_DOMAIN:=}"
 : "${CMDB_PORT:=8000}"
-: "${CMDB_ALLOWED_IPS:=${ALLOWED_IPS}}"
-: "${CMDB_ENABLE_BASIC_AUTH:=false}"
 : "${TZ:=Asia/Tokyo}"
+
+# CMDB は COMPOSE_PROFILES に cmdb があるときだけ有効（Compose がコンテナを起動し、ここで公開する）
+CMDB_ENABLED=false
+case ",${COMPOSE_PROFILES// /}," in
+    *,cmdb,*) CMDB_ENABLED=true ;;
+esac
+if [ "${CMDB_ENABLED}" = "true" ] && [ -z "${CMDB_DOMAIN}" ]; then
+    echo "ERROR: COMPOSE_PROFILES に cmdb がありますが、CMDB_DOMAIN が空です。" >&2
+    exit 1
+fi
+
+# 使われなくなった項目（Basic 認証は廃止、IP 制限は ALLOWED_IPS にまとめた）
+for old in ENABLE_BASIC_AUTH CMDB_ENABLE_BASIC_AUTH CMDB_ALLOWED_IPS; do
+    if [ -n "${!old:-}" ]; then
+        echo "WARNING: .env の ${old} は使われなくなりました。削除してください（README の「既存環境をこのリポジトリの最新版に更新する場合」）。" >&2
+    fi
+done
 
 ln -snf "/usr/share/zoneinfo/${TZ}" /etc/localtime
 echo "${TZ}" > /etc/timezone
@@ -83,96 +98,40 @@ RETURN INET_NTOA(CONV(CONCAT(REPEAT(1,cidr),REPEAT(0,32-cidr)),2,10));
 SQLEOF
 fi
 
-# 4. アクセス制限設定の生成 (Open-AudIT)
-#    - 監査データ受信 (POST /input/devices 等) は AUDIT_ALLOWED_IPS で許可 (Basic認証不要)
-#    - Web UI / ログイン画面等は ALLOWED_IPS + Basic認証 で保護
-CLEAN_IPS=$(echo "${ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
-CLEAN_AUDIT_IPS=$(echo "${AUDIT_ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
-ACCESS_CONF="/etc/apache2/conf-available/open-audit-access.conf"
+# 4. アクセス制限設定の生成（Open-AudIT と CMDB で共通の ALLOWED_IPS）
+#    - 監査データ受信 (POST /input/devices 等) は AUDIT_ALLOWED_IPS で許可
+#    - それ以外（Open-AudIT の画面と CMDB の画面）は ALLOWED_IPS で許可
+#    - 127.0.0.1 / ::1（サーバー自身と、open-audit-cmdb からの API 呼び出し）は常に許可
+#    ログインは Open-AudIT・CMDB それぞれの画面で行う（Apache の Basic 認証は使わない）
+clean_ips() { echo "$1" | tr ',' ' ' | tr -d '"' | tr -d "'"; }
+
+# 引数のIP一覧から Require の行を書く（インデントは $2）
+require_ips() {
+    local ips indent="$2"
+    ips=$(clean_ips "$1")
+    if [ "${ips}" = "all" ] || [ -z "${ips}" ]; then
+        echo "${indent}Require all granted"
+        return
+    fi
+    echo "${indent}<RequireAny>"
+    echo "${indent}    Require ip 127.0.0.1"
+    echo "${indent}    Require ip ::1"
+    for ip in ${ips}; do
+        echo "${indent}    Require ip ${ip}"
+    done
+    echo "${indent}</RequireAny>"
+}
+
 {
     echo '<If "%{REQUEST_METHOD} == '\''POST'\'' && %{REQUEST_URI} =~ m#^/(open-audit/)?(index\.php/)?(input/devices|san/add_san)(/|$)#">'
-    if [ "${CLEAN_AUDIT_IPS}" = "all" ] || [ -z "${CLEAN_AUDIT_IPS}" ]; then
-        echo "    Require all granted"
-    else
-        echo "    <RequireAny>"
-        echo "        Require ip 127.0.0.1"
-        echo "        Require ip ::1"
-        for ip in ${CLEAN_AUDIT_IPS}; do
-            echo "        Require ip ${ip}"
-        done
-        echo "    </RequireAny>"
-    fi
+    require_ips "${AUDIT_ALLOWED_IPS}" "    "
     echo "</If>"
-
     echo "<Else>"
-    if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
-        if [ ! -f /etc/apache2/auth/.htpasswd ]; then
-            echo "ERROR: ENABLE_BASIC_AUTH=true ですが ./auth/.htpasswd が存在しません。" >&2
-            exit 1
-        fi
-        echo "    AuthType Basic"
-        echo '    AuthName "Restricted Open-AudIT"'
-        echo "    AuthUserFile /etc/apache2/auth/.htpasswd"
-    fi
-
-    # 127.0.0.1 / ::1（サーバー自身および open-audit-cmdb からの API 呼び出し）は Basic 認証なしで許可
-    echo "  <RequireAny>"
-    echo "    Require ip 127.0.0.1"
-    echo "    Require ip ::1"
-
-    echo "    <RequireAll>"
-    if [ "${CLEAN_IPS}" = "all" ] || [ -z "${CLEAN_IPS}" ]; then
-        echo "        Require all granted"
-    else
-        echo "        <RequireAny>"
-        echo "            Require ip 127.0.0.1"
-        echo "            Require ip ::1"
-        for ip in ${CLEAN_IPS}; do
-            echo "            Require ip ${ip}"
-        done
-        echo "        </RequireAny>"
-    fi
-
-    if [ "${ENABLE_BASIC_AUTH}" = "true" ]; then
-        echo "        Require valid-user"
-    fi
-    echo "    </RequireAll>"
-    echo "  </RequireAny>"
+    require_ips "${ALLOWED_IPS}" "    "
     echo "</Else>"
-} > "${ACCESS_CONF}"
+} > /etc/apache2/conf-available/open-audit-access.conf
 
-# 4b. アクセス制限設定の生成 (CMDB)
-CLEAN_CMDB_IPS=$(echo "${CMDB_ALLOWED_IPS}" | tr ',' ' ' | tr -d '"' | tr -d "'")
-CMDB_ACCESS_CONF="/etc/apache2/conf-available/cmdb-access.conf"
-{
-    if [ "${CMDB_ENABLE_BASIC_AUTH}" = "true" ]; then
-        if [ ! -f /etc/apache2/auth/.htpasswd ]; then
-            echo "ERROR: CMDB_ENABLE_BASIC_AUTH=true ですが ./auth/.htpasswd が存在しません。" >&2
-            exit 1
-        fi
-        echo "AuthType Basic"
-        echo 'AuthName "Restricted CMDB"'
-        echo "AuthUserFile /etc/apache2/auth/.htpasswd"
-    fi
-
-    echo "<RequireAll>"
-    if [ "${CLEAN_CMDB_IPS}" = "all" ] || [ -z "${CLEAN_CMDB_IPS}" ]; then
-        echo "    Require all granted"
-    else
-        echo "    <RequireAny>"
-        echo "        Require ip 127.0.0.1"
-        echo "        Require ip ::1"
-        for ip in ${CLEAN_CMDB_IPS}; do
-            echo "        Require ip ${ip}"
-        done
-        echo "    </RequireAny>"
-    fi
-
-    if [ "${CMDB_ENABLE_BASIC_AUTH}" = "true" ]; then
-        echo "    Require valid-user"
-    fi
-    echo "</RequireAll>"
-} > "${CMDB_ACCESS_CONF}"
+require_ips "${ALLOWED_IPS}" "" > /etc/apache2/conf-available/cmdb-access.conf
 
 # 5. Apache VirtualHost生成 (Open-AudIT & CMDB)
 echo "ServerName ${DOMAIN}" > /etc/apache2/conf-available/servername.conf
@@ -183,7 +142,7 @@ envsubst '${DOMAIN}' \
     > /etc/apache2/sites-available/open-audit.conf
 a2ensite open-audit >/dev/null
 
-if [ -n "${CMDB_DOMAIN}" ]; then
+if [ "${CMDB_ENABLED}" = "true" ]; then
     export DOMAIN CMDB_DOMAIN CMDB_PORT
     envsubst '${DOMAIN} ${CMDB_DOMAIN} ${CMDB_PORT}' \
         < /etc/apache2/sites-available/cmdb.conf.template \
