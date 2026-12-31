@@ -1,21 +1,22 @@
-# Vendored third-party assets
+# 同梱しているほかのライブラリ
 
-These files are bundled so the CMDB UI works without any CDN access.
+CMDB の画面が CDN なしで動くように、次のファイルを同梱しています。
 
-| Library | Version | License | Files |
+| ライブラリ | バージョン | ライセンス | ファイル |
 |---|---|---|---|
-| Carbon Design System styles (@carbon/styles, g10 theme, selected components) | 1.122.0 | Apache-2.0 | `carbon/` (built from `../../../carbon/carbon.scss`) |
-| Carbon icons (selected SVGs, via @carbon/icons) | 11.94.0 | Apache-2.0 | `../icons/carbon/` |
-| Carbon web components (@carbon/web-components: ui-shell, skip-to-content, button, text-input, select, checkbox, notification, breadcrumb, tag, link, tabs, search, pagination, popover, modal; bundled with esbuild, includes Lit 3 (BSD-3-Clause), @lit/context (BSD-3-Clause), lodash-es (MIT), @floating-ui (MIT), tslib (0BSD), @carbon/icons / icon-helpers / utilities (Apache-2.0)) | 2.70.0 | Apache-2.0 | `carbon/carbon-web-components.min.js` (built from `../../../carbon/web-components.js`; the bundled packages' license notices are at the end of the file) |
-| DataTables (core only: paging/sorting/search engine, no styling) | 2.3.8 | MIT | `datatables/` |
-| jQuery (required by the DataTables browser build) | 3.7.1 | MIT | `jquery/` |
-| IBM Plex Sans JP (weights 400/600, via @fontsource/ibm-plex-sans-jp) | 5.3.2 | SIL OFL 1.1 | `ibm-plex/` |
-| IBM Plex Sans / IBM Plex Mono (Latin, via @fontsource/ibm-plex-sans 5.3.1 / ibm-plex-mono 5.3.2) | 5.3.x | SIL OFL 1.1 | `ibm-plex/` |
+| Carbon Design System のスタイル（@carbon/styles、g10 テーマ、使う部品だけ） | 1.122.0 | Apache-2.0 | `carbon/`（`../../../carbon/carbon.scss` から作る） |
+| Carbon のアイコン（使う SVG だけ。@carbon/icons から） | 11.94.0 | Apache-2.0 | `../icons/carbon/` |
+| Carbon の Web Components（@carbon/web-components：ui-shell、skip-to-content、button、text-input、select、checkbox、notification、breadcrumb、tag、link、tabs、search、pagination、popover、modal。esbuild でまとめたもので、Lit 3（BSD-3-Clause）、@lit/context（BSD-3-Clause）、lodash-es（MIT）、@floating-ui（MIT）、tslib（0BSD）、@carbon/icons・icon-helpers・utilities（Apache-2.0）を含む） | 2.70.0 | Apache-2.0 | `carbon/carbon-web-components.min.js`（`../../../carbon/web-components.js` から作る。含まれるパッケージのライセンス表示はファイルの最後にある） |
+| DataTables（本体だけ。ページ送り・並べ替え・検索の仕組みで、見た目は含まない） | 2.3.8 | MIT | `datatables/` |
+| jQuery（DataTables のブラウザ版が使う） | 3.7.1 | MIT | `jquery/` |
+| IBM Plex Sans JP（太さ 400・600。@fontsource/ibm-plex-sans-jp から） | 5.3.2 | SIL OFL 1.1 | `ibm-plex/` |
+| IBM Plex Sans・IBM Plex Mono（英字。@fontsource/ibm-plex-sans 5.3.1・ibm-plex-mono 5.3.2 から） | 5.3.x | SIL OFL 1.1 | `ibm-plex/` |
 
-Each directory contains the upstream license file. `ibm-plex/ibm-plex.css` is generated from the
-fontsource CSS: only the woff2 files are kept (the browser downloads just the unicode-range subsets a
-page uses), and the Latin-only IBM Plex Sans / Mono faces are declared at the end.
+各フォルダに、配布元のライセンスファイルがあります。
 
-To update, run `npm pack <package>@<version>`, extract it, and copy the same files over. The Carbon
-CSS and web components are built instead: see `../../../carbon/README.md` (versions are pinned in
-`../../../carbon/package.json` and `package-lock.json`).
+`ibm-plex/ibm-plex.css` は fontsource の CSS から作っています。woff2 のファイルだけを残しているので、ブラウザはページで使う文字の範囲（unicode-range）のファイルだけを読み込みます。英字だけの IBM Plex Sans・Mono は、ファイルの最後で宣言しています。
+
+## 更新のしかた
+
+- `npm pack <パッケージ名>@<バージョン>` で取り出して展開し、同じファイルを上書きします。
+- Carbon の CSS と Web Components は、取り出さずに作り直します。手順は `../../../carbon/README.md` にあります（バージョンは `../../../carbon/package.json` と `package-lock.json` で固定しています）。
