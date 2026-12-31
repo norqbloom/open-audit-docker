@@ -4,7 +4,7 @@ The CMDB is built with the Carbon Design System v11 (design system "CMDB Console
 
 - `carbon.scss` selects the `@carbon/styles` components (g10 theme, `cds` prefix, IBM Plex Sans JP first,
   no web-font loading). It is the base of every page (colours, type, theme) and styles the components
-  that are still written as `cds--` HTML (tables, tabs, tags, tiles, breadcrumb, pagination, ...).
+  that are written as `cds--` HTML (data table, tile, structured list).
   Output: `../app/static/vendor/carbon/carbon.min.css`.
 - `web-components.js` imports the `@carbon/web-components` that the design system implements as
   `<cds-*>` tags: ui-shell, skip-to-content, button, text-input, select, checkbox, notification,
@@ -38,7 +38,8 @@ telemetry tool (`ibmtelemetry`) from a `postinstall` script otherwise. Nothing i
 scripts (esbuild's platform binary comes from its optional dependency).
 
 To update Carbon, change the versions in `package.json` (both packages, and `overrides`), run
-`npm install --ignore-scripts`, rebuild, and check the pages. Use releases that have been out for at
+`npm install --ignore-scripts`, rebuild, run the browser tests on a test stack
+(`../tests/e2e/README.md`; they also tell whether the local fixes above are still needed), and check the pages. Use releases that have been out for at
 least two weeks.
 
 To add a web component, import it in `web-components.js` (only components whose page in the design

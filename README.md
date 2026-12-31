@@ -53,6 +53,7 @@ open-audit-docker/
 │   ├── Dockerfile                  # FastAPI + uvicorn イメージ定義
 │   ├── requirements.txt            # Python 依存パッケージ
 │   ├── carbon/                     # Carbon の CSS（carbon.scss）と Web Components（web-components.js）を作るための設定と手順（バージョン固定の package.json）
+│   ├── tests/e2e/                  # 画面テスト（Playwright）。テスト用の環境で流す（tests/e2e/README.md）
 │   └── app/
 │       ├── main.py                 # ルーティング（一覧・詳細・DataTables API・CSV 出力）
 │       ├── db.py                   # MariaDB Read-Only 接続・検索/詳細取得クエリ
@@ -87,7 +88,7 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 
 | 項目 | 内容 |
 | --- | --- |
-| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification・breadcrumb・tag・link・tabs・search・pagination・popover・modal だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台とまだ移行していない部品。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。モーダル・ポップオーバー・タブ・一括操作バーなど、まだ `cds--` の HTML の部品の動きは小さな JS で付けている |
+| 技術 | FastAPI + Jinja2、Carbon Design System v11：`@carbon/web-components` 2.70.0（使う部品 ui-shell・skip-to-content・button・text-input・select・checkbox・notification・breadcrumb・tag・link・tabs・search・pagination・popover・modal だけを esbuild で1つの JS にまとめ `app/static/vendor/carbon/carbon-web-components.min.js` に同梱）と `@carbon/styles` 1.122.0（ページ全体の土台と、`<cds-*>` にしない部品（表・タイル・属性の表）。使う部品だけを `carbon/carbon.scss` でビルドし `app/static/vendor/carbon/carbon.min.css` に同梱）/ Carbon アイコン（`app/static/icons/carbon/`）/ DataTables 2（データの読み込み・ページング・並べ替えだけに使い、見た目と操作部品は Carbon）と、その動作に必要な jQuery / IBM Plex Sans JP・Plex Mono フォント。すべて同梱し CDN 不使用、Docker イメージに Node.js は入れない（ビルドは `open-audit-cmdb/carbon/README.md`、`npm install` は `--ignore-scripts` 付き）。React は使わない。一括操作バーなど `cds--` の HTML の部品の動きは小さな JS で付けている。画面テストは Playwright（`open-audit-cmdb/tests/e2e/`） |
 | デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース、ヘッダー帯だけ Gray 100）。トークン（色・文字・余白・サイズ）は Carbon の CSS 変数 `--cds-*`。`app/static/css/cmdb.css` は CMDB 固有の配置だけを持つ。状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js`。部品の書き方と確認項目は `.claude/skills/cmdb-design-system/`（正本の写し）に従う。部品を足すときは `carbon/web-components.js` か `carbon/carbon.scss` に追加して作り直す（`carbon/README.md`） |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
@@ -406,6 +407,18 @@ DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=cmdb_read DB_PASS=<パスワード> DB_NA
 OA_BASE_URL=https://<DOMAIN> OA_PUBLIC_DIR=/path/to/open-audit/public \
 CMDB_DATA_DIR=./data CMDB_COOKIE_SECURE=false \
 uvicorn app.main:app --reload --port 8000
+```
+
+### CMDB の画面テスト（Playwright）
+
+CMDB の画面を本物のブラウザで自動操作して確かめるテストが `open-audit-cmdb/tests/e2e/` にあります（約 50 項目：ログイン、アカウント管理、権限、一覧、詳細、一括編集、デザインシステムの部品の確認項目、Carbon 2.70.0 の不具合の直し方）。CMDB の画面を直したときと、Carbon の版を上げたときに流します。
+
+**テスト用の環境で流します（本番では実行しない）。** 一時的なアカウントを作って消し、デバイスの値を書き換えてから元に戻すためです。準備と実行のしかた、環境変数は `open-audit-cmdb/tests/e2e/README.md` を見てください。
+
+```bash
+cd open-audit-cmdb/tests/e2e
+npm ci --ignore-scripts
+CMDB_BASE_URL=https://<テスト用の CMDB> CMDB_ADMIN_USER=admin CMDB_ADMIN_PASSWORD='<パスワード>' CMDB_E2E_ALLOW_WRITES=1 npm test
 ```
 
 ### 全ファイルの静的チェック（コミット前確認）
