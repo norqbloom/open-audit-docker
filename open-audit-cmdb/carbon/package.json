@@ -1,0 +1,20 @@
+{
+  "name": "open-audit-cmdb-carbon",
+  "private": true,
+  "description": "Builds the Carbon CSS and web components bundled with the CMDB (see README.md). Not used at runtime.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:css": "sass --load-path=node_modules --style=compressed --no-source-map --quiet-deps carbon.scss ../app/static/vendor/carbon/carbon.min.css",
+    "build:js": "esbuild web-components.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=../app/static/vendor/carbon/carbon-web-components.min.js",
+    "build": "npm run build:css && npm run build:js"
+  },
+  "devDependencies": {
+    "@carbon/styles": "1.122.0",
+    "@carbon/web-components": "2.70.0",
+    "esbuild": "0.28.2",
+    "sass": "1.109.0"
+  },
+  "overrides": {
+    "@carbon/styles": "1.122.0"
+  }
+}

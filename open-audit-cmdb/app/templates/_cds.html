@@ -1,0 +1,64 @@
+{#- Shared component macros. Components that the design system "CMDB Console" implements with
+    @carbon/web-components are <cds-*> tags (static/vendor/carbon/carbon-web-components.min.js); the
+    others stay Carbon cds-- markup (static/vendor/carbon/carbon.min.css) until it does.
+    Forms with <cds-button type="submit"> / <cds-text-input> are submitted by static/js/cmdb.js.
+    -#}
+
+{#- InlineNotification (kind: success / error / warning / info) -#}
+{% macro notification(kind, title, subtitle='', role='status') -%}
+<cds-inline-notification kind="{{ 'warning-alt' if kind == 'warning' else kind }}" low-contrast hide-close-button role="{{ role }}"
+  status-icon-description="{{ {'success': '成功', 'error': 'エラー', 'warning': '警告', 'info': '情報'}[kind] }}">
+  <span slot="title">{{ title }}</span>
+  {% if subtitle %}<span slot="subtitle">{{ subtitle }}</span>{% endif %}
+</cds-inline-notification>
+{%- endmacro %}
+
+{% macro messages(message='', error='') -%}
+{% if message %}{{ notification('success', message) }}{% endif %}
+{% if error %}{{ notification('error', error, role='alert') }}{% endif %}
+{%- endmacro %}
+
+{#- TextInput -#}
+{#- size: md (40px, forms) or sm (32px, the per-column search row). hide_label keeps the label for
+    screen readers only. -#}
+{% macro text_input(name, label, value='', type='text', helper='', id='', attrs='', size='md', hide_label=False) -%}
+<cds-text-input id="{{ id or 'f-' ~ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"
+  label="{{ label }}" helper-text="{{ helper }}" invalid-text="{{ label }}を入力してください。" size="{{ size }}"{% if hide_label %} hide-label{% endif %} {{ attrs|safe }}></cds-text-input>
+{%- endmacro %}
+
+{#- Select (options: list of (value, label) pairs) -#}
+{% macro select(name, label, options, selected='', helper='', id='', inline=False, attrs='', empty_label='') -%}
+<cds-select id="{{ id or 'f-' ~ name }}"{% if inline %} inline{% endif %} name="{{ name }}" label-text="{{ label }}" helper-text="{{ helper }}" value="{{ selected }}" {{ attrs|safe }}>
+  {% if empty_label %}<cds-select-item value="">{{ empty_label }}</cds-select-item>{% endif %}
+  {% for value, text in options %}
+  <cds-select-item value="{{ value }}"{% if value|string == selected|string %} selected{% endif %}>{{ text }}</cds-select-item>
+  {% endfor %}
+</cds-select>
+{%- endmacro %}
+
+{#- Checkbox (the value is sent only when checked) -#}
+{% macro checkbox(name, label, checked=False, value='1', id='', attrs='', hide_label=False) -%}
+<cds-checkbox id="{{ id or 'f-' ~ name }}"{% if hide_label %} hide-label{% endif %} name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %} {{ attrs|safe }}>{{ label }}</cds-checkbox>
+{%- endmacro %}
+
+{#- Breadcrumb (items: list of (label, href or None); the last one is the current page) -#}
+{% macro breadcrumb(items) -%}
+<cds-breadcrumb no-trailing-slash aria-label="パンくずリスト">
+  {% for text, href in items %}
+  <cds-breadcrumb-item>
+    {% if href %}<cds-breadcrumb-link href="{{ href }}">{{ text }}</cds-breadcrumb-link>
+    {% else %}<cds-breadcrumb-link{% if loop.last %} is-currentpage{% endif %}>{{ text }}</cds-breadcrumb-link>{% endif %}
+  </cds-breadcrumb-item>
+  {% endfor %}
+</cds-breadcrumb>
+{%- endmacro %}
+
+{% macro page_header(title, crumbs=None) -%}
+<div class="cmdb-page-header">
+  {% if crumbs %}{{ breadcrumb(crumbs) }}{% endif %}
+  <div class="cmdb-page-header__row">
+    <h1 class="cmdb-page-header__title">{{ title }}</h1>
+    {% if caller is defined %}<div class="cmdb-page-header__actions">{{ caller() }}</div>{% endif %}
+  </div>
+</div>
+{%- endmacro %}

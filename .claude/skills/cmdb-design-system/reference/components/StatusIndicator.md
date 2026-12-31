@@ -11,5 +11,3 @@ CIの状態を、16pxのアイコンの形＋色＋文字で示す。色だけ�
 
 - アイコンと文字の間は `spacing-03`（8px）。文字は `body-compact-01` / `text-primary`。
 - Carbon のガイドライン「Status indicators」のパターンに沿っている。
-- 実装（Jinja2 / htmx）：`icons/` の SVG をインラインで置き、`fill: var(--cds-support-success)` などで色を付ける。
-- 実装（React）：`@carbon/icons-react` の `CheckmarkFilled` `WarningAltFilled` `ErrorFilled` `Undefined`。

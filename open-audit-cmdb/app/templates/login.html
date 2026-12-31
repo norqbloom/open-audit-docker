@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_cds.html" as cds %}
+{% block title %}ログイン{% endblock %}
+
+{% block content %}
+<div class="cmdb-login">
+  <div>
+    <div class="cmdb-label">Open-AudIT 連携 CMDB</div>
+    <h1 class="cmdb-page-header__title">ログイン</h1>
+  </div>
+  {{ cds.messages(error=error) }}
+  <form method="post" action="/login" class="cds--tile cmdb-form" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    {{ cds.text_input('username', 'ユーザー名', username, attrs='autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus') }}
+    {{ cds.text_input('password', 'パスワード', '', 'password', attrs='autocomplete="current-password" required') }}
+    <cds-button type="submit">ログイン</cds-button>
+  </form>
+  {% if google_enabled %}
+  <div class="cmdb-divider">または</div>
+  <cds-button kind="tertiary" href="/auth/google/login?next={{ next|urlencode }}" link-role="link">Google アカウントでログイン</cds-button>
+  <p class="cmdb-label">Google ログインは、管理者が CMDB に登録したメールアドレスのアカウントだけが使えます。</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -25,6 +25,9 @@
   --support-info: #0043ce;
   --icon-secondary: #525252;
   --notification-warning-bg: #fcf4d6;
+  --notification-success-bg: #defbe6;
+  --notification-error-bg: #fff1f1;
+  --overlay: rgba(22, 22, 22, 0.5);
   --ui-shell-header: #161616;
   --ui-shell-header-text: #f4f4f4;
   --ui-shell-header-border: #393939;

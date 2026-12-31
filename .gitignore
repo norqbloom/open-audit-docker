@@ -20,3 +20,8 @@ logs/
 # Basic認証ファイル
 auth/*
 !auth/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+open-audit-cmdb/carbon/node_modules/

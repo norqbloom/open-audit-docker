@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_cds.html" as cds %}
+{% block title %}アカウント設定{% endblock %}
+
+{% block content %}
+{% set me = request.state.user %}
+{{ cds.page_header('アカウント設定', [('アカウント', None)]) }}
+{{ cds.messages(message, error) }}
+
+<section class="cds--tile cmdb-tile">
+  <h2 class="cmdb-tile__title">自分のアカウント</h2>
+  <div class="cds--structured-list cmdb-attrs" role="table" aria-label="自分のアカウント">
+    <div class="cds--structured-list-tbody" role="rowgroup">
+      <div class="cds--structured-list-row" role="row"><div class="cds--structured-list-td cmdb-attrs__label" role="rowheader">ユーザー名</div><div class="cds--structured-list-td" role="cell"><span class="cmdb-mono">{{ me.username }}</span></div></div>
+      <div class="cds--structured-list-row" role="row"><div class="cds--structured-list-td cmdb-attrs__label" role="rowheader">表示名</div><div class="cds--structured-list-td" role="cell">{{ me.display_name or '—' }}</div></div>
+      <div class="cds--structured-list-row" role="row"><div class="cds--structured-list-td cmdb-attrs__label" role="rowheader">権限</div><div class="cds--structured-list-td" role="cell">{{ me.role_label }}</div></div>
+      <div class="cds--structured-list-row" role="row"><div class="cds--structured-list-td cmdb-attrs__label" role="rowheader">Google ログイン</div><div class="cds--structured-list-td" role="cell">{% if me.email %}{{ me.email }}{% if me.google_linked %}（連携済み）{% else %}（未ログイン）{% endif %}{% else %}<span class="cmdb-muted">—（管理者がメールアドレスを登録すると使えます）</span>{% endif %}</div></div>
+      <div class="cds--structured-list-row" role="row"><div class="cds--structured-list-td cmdb-attrs__label" role="rowheader">最終ログイン</div><div class="cds--structured-list-td" role="cell">{{ me.last_login_at or '—' }}{% if me.last_login_method %}（{{ 'Google' if me.last_login_method == 'google' else 'パスワード' }}）{% endif %}</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="cds--tile cmdb-tile">
+  <h2 class="cmdb-tile__title">{% if me.has_password %}パスワードの変更{% else %}パスワードの設定{% endif %}</h2>
+  <form method="post" action="/account/password" class="cmdb-form cmdb-tile__body">
+    <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    {% if me.has_password %}{{ cds.text_input('current', '今のパスワード', '', 'password', attrs='autocomplete="current-password" required') }}{% endif %}
+    {{ cds.text_input('new', '新しいパスワード', '', 'password', min_password ~ ' 文字以上', attrs='autocomplete="new-password" required') }}
+    {{ cds.text_input('confirm', '新しいパスワード（確認）', '', 'password', attrs='autocomplete="new-password" required') }}
+    <div class="cmdb-form-actions"><cds-button type="submit">パスワードを変更</cds-button></div>
+  </form>
+</section>
+{% endblock %}

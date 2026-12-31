@@ -1,0 +1,137 @@
+/* Open-AudIT CMDB - layout that is specific to the CMDB.
+ *
+ * Components come from the Carbon Design System v11, following the "CMDB Console" design system:
+ * UI shell, buttons, form fields and notifications are @carbon/web-components (<cds-*> tags,
+ * vendor/carbon/carbon-web-components.min.js); tables, tiles and attribute lists (structured list) and
+ * the rest are cds-- markup styled by vendor/carbon/carbon.min.css (g10 theme, carbon/carbon.scss).
+ * This file only arranges them (never restyles the inside of a <cds-*> tag) and uses Carbon's own
+ * tokens (var(--cds-*)). */
+
+body.cmdb-body { background: var(--cds-background); }
+.cmdb-hidden, [hidden] { display: none !important; }
+.cmdb-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0.32px; }
+.cmdb-muted { color: var(--cds-text-secondary); }
+.cmdb-unset { color: var(--cds-text-error); }
+.cmdb-icon { flex: none; vertical-align: middle; }
+.cmdb-label { font-size: 0.75rem; line-height: 1rem; letter-spacing: 0.32px; color: var(--cds-text-secondary); }
+.cmdb-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- UI shell (<cds-header>, <cds-side-nav>) ---------------------------------------------- */
+/* Until the components are defined only their text would show, unstyled. */
+cds-header:not(:defined), cds-side-nav:not(:defined) { visibility: hidden; }
+.cmdb-header__user { color: var(--cds-text-secondary); padding-inline: 1rem; align-self: center; white-space: nowrap; font-size: 0.875rem; letter-spacing: 0.16px; }
+.cmdb-header__form { display: contents; }
+.cmdb-content {
+  margin: 3rem 0 0;
+  padding: 2rem 2rem 3rem;
+  min-block-size: calc(100vh - 3rem);
+  background: var(--cds-background);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+@media (min-width: 66rem) {
+  .cmdb-body--signed-in .cmdb-content { margin-inline-start: 16rem; }
+}
+@media (max-width: 65.98rem) {
+  .cmdb-header__user { display: none; }
+  .cmdb-content { padding: 1.5rem 1rem 3rem; }
+}
+
+/* ---- Page header ------------------------------------------------------------------------ */
+.cmdb-page-header__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-block-start: 0.5rem; }
+.cmdb-page-header__title { font-size: 1.75rem; line-height: 2.25rem; font-weight: 400; letter-spacing: 0; margin: 0; }
+.cmdb-page-header__tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cmdb-page-header__actions { margin-inline-start: auto; display: flex; gap: 1px; }
+
+/* ---- Layout helpers ---------------------------------------------------------------------- */
+.cmdb-stack { display: flex; flex-direction: column; gap: 1.5rem; min-inline-size: 0; }
+.cmdb-stack--sm { gap: 1rem; }
+.cmdb-columns { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.cmdb-columns > .cmdb-main-col { flex: 999 1 560px; }
+.cmdb-columns > .cmdb-side-col { flex: 1 1 380px; max-inline-size: 460px; }
+.cmdb-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+@media (max-width: 62rem) { .cmdb-grid-2 { grid-template-columns: minmax(0, 1fr); } }
+.cmdb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* Tiles: Carbon tile with a title row */
+.cmdb-tile.cds--tile { padding: 0; min-inline-size: 0; }
+.cmdb-tile__title { font-size: 1.25rem; line-height: 1.75rem; font-weight: 400; margin: 0; padding: 1rem 1rem 0.75rem; }
+.cmdb-tile__count { font-size: 0.875rem; color: var(--cds-text-secondary); margin-inline-start: 0.25rem; }
+.cmdb-tile__body { padding: 0 1rem 1rem; }
+.cmdb-tile__empty { margin: 0; padding: 0 1rem 1rem; color: var(--cds-text-secondary); }
+.cmdb-tile__footer { padding: 0.75rem 1rem; }
+
+/* Key attribute tiles (6 across) */
+.cmdb-key-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: var(--cds-border-subtle-01); }
+.cmdb-key-tiles > div { background: var(--cds-layer-01); padding: 1rem; min-inline-size: 0; word-break: break-word; font-size: 0.875rem; line-height: 1.25rem; letter-spacing: 0.16px; }
+.cmdb-key-tiles .cmdb-label { display: block; margin-block-end: 0.25rem; }
+
+/* ---- Status indicator (CMDB Console: icon + text, never colour alone) -------------------- */
+.cmdb-status { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.cmdb-status__icon { inline-size: 1rem; block-size: 1rem; flex: none; }
+
+/* ---- Notifications ------------------------------------------------------------------------ */
+.cmdb-toast-region { position: fixed; inset-inline-end: 1rem; inset-block-end: 1rem; z-index: 9000; }
+
+/* ---- Forms -------------------------------------------------------------------------------- */
+.cmdb-form { display: flex; flex-direction: column; gap: 1.5rem; max-inline-size: 30rem; }
+.cmdb-form-actions { display: flex; flex-wrap: wrap; gap: 1px; }
+.cmdb-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; }
+.cmdb-filter-grid > cds-select, .cmdb-filter-grid > cds-text-input { display: block; min-inline-size: 0; }
+.cmdb-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* ---- Attribute lists (Carbon structured list, label / value) ------------------------------ */
+.cmdb-attrs.cds--structured-list { margin-block-end: 0; min-inline-size: 0; }
+.cmdb-attrs .cds--structured-list-row { border-block-end: 1px solid var(--cds-border-subtle-01); }
+.cmdb-attrs .cds--structured-list-tbody .cds--structured-list-row:last-child { border-block-end: 0; }
+.cmdb-attrs .cds--structured-list-td { padding: 0.75rem 1rem; vertical-align: top; word-break: break-word; }
+.cmdb-attrs .cmdb-attrs__label { inline-size: 38%; font-weight: 600; color: var(--cds-text-primary); word-break: normal; }
+.cmdb-attr { display: flex; align-items: flex-start; gap: 0.5rem; }
+.cmdb-attr > .field-display { flex: 1; min-inline-size: 0; }
+.cmdb-attr .field-actions { display: flex; margin: -0.5rem 0; flex: none; }
+.cmdb-attr .field-edit { visibility: hidden; }
+.cmdb-attrs .cds--structured-list-row:hover .field-edit, .cmdb-attr .field-edit:focus-within, .cmdb-edit-mode .cmdb-attr .field-edit { visibility: visible; }
+.cmdb-attr .field-editor { flex: 1; min-inline-size: 0; display: flex; align-items: flex-start; gap: 1px; margin: -0.5rem 0; }
+.cmdb-attr .field-editor > cds-text-input, .cmdb-attr .field-editor > cds-select { flex: 1; min-inline-size: 0; }
+/* Bulk edit: devices that failed (ID and reason, one per line). */
+.cmdb-field-error { color: var(--cds-text-error); font-size: 0.75rem; line-height: 1rem; letter-spacing: 0.32px; margin-block-start: 0.25rem; }
+.cmdb-field-error:empty { display: none; }
+
+/* ---- Data tables -------------------------------------------------------------------------- */
+.cmdb-table-scroll { overflow-x: auto; }
+.cmdb-table-scroll .cds--data-table th, .cmdb-table-scroll .cds--data-table td { white-space: nowrap; }
+.cmdb-column-search th { background: var(--cds-layer-01) !important; padding: 0.25rem 0.5rem !important; block-size: auto !important; }
+.cmdb-column-search cds-text-input { display: block; min-inline-size: 6rem; }
+.cmdb-table .oa-table-icon { inline-size: 1.25rem; block-size: 1.25rem; vertical-align: middle; }
+.cmdb-table td.cmdb-select-cell, .cmdb-table th.cmdb-select-cell { inline-size: 3rem; padding-inline: 1rem 0.5rem; }
+.cmdb-table .cds--table-sort { white-space: nowrap; }
+/* Pagination (<cds-pagination>) under a table: a full-width bar. */
+.cmdb-table-container > cds-pagination, #pagination > cds-pagination { display: block; }
+.cmdb-table-container .cds--table-toolbar { background: var(--cds-layer-01); }
+/* Search (<cds-search>) fills the free space of the table toolbar. */
+.cmdb-table-container .cds--toolbar-content > cds-search { flex: 1 1 auto; min-inline-size: 0; }
+.cmdb-table-container .cds--data-table-header { background: var(--cds-layer-01); }
+/* DataTables only provides data loading, paging and sorting; its own controls are not shown. */
+.cmdb-table-container .dt-container > :not(.dt-layout-table) { display: none; }
+.cmdb-table-container .dt-container .dt-layout-table, .cmdb-table-container .dt-container .dt-layout-table > * { display: block; margin: 0; padding: 0; }
+.cmdb-table-container .dt-processing { display: none; }
+
+/* Popover menu (column chooser) */
+.cmdb-popover__body { padding: 1rem; max-block-size: 60vh; overflow-y: auto; min-inline-size: 16rem; }
+.cmdb-popover__body > cds-checkbox { display: block; }
+
+
+/* ---- Modal (<cds-modal>): spacing of our own content inside the body ---------------------- */
+/* Fix for cds-modal-header 2.70.0 (the one exception to "never restyle a <cds-*> tag"): the header
+   is a scroll box (overflow-y: auto) and the grid makes it 1/64px shorter than its content, so Windows
+   showed a scrollbar next to the close button. Our titles are one line: let it overflow instead. */
+cds-modal-header { overflow-y: visible; }
+.cmdb-modal__body { display: flex; flex-direction: column; gap: 1rem; }
+.cmdb-modal__body > p { margin: 0; }
+
+/* ---- Sign-in ------------------------------------------------------------------------------ */
+.cmdb-login { max-inline-size: 26rem; inline-size: 100%; margin: 2rem auto; display: flex; flex-direction: column; gap: 1.5rem; }
+.cmdb-login cds-button { inline-size: 100%; }
+.cmdb-divider { display: flex; align-items: center; gap: 0.75rem; color: var(--cds-text-secondary); }
+.cmdb-divider::before, .cmdb-divider::after { content: ""; flex: 1; block-size: 1px; background: var(--cds-border-subtle-01); }

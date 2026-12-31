@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "_cds.html" as cds %}
+{% block title %}{% if target %}{{ target.username }}{% else %}アカウントを追加{% endif %}{% endblock %}
+
+{% block content %}
+{% set is_self = target and target.id == request.state.user.id %}
+{{ cds.page_header(target.label if target else 'アカウントを追加', [('アカウント管理', '/admin/users'), (target.username if target else '新規', None)]) }}
+{{ cds.messages(message, error) }}
+
+<section class="cds--tile cmdb-tile">
+  <h2 class="cmdb-tile__title">{% if target %}アカウントの情報{% else %}新しいアカウント{% endif %}</h2>
+  <form method="post" action="{% if target %}/admin/users/{{ target.id }}{% else %}/admin/users/new{% endif %}" class="cmdb-form cmdb-tile__body">
+    <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    {% if target %}
+    <div class="cds--form-item"><span class="cds--label">ユーザー名</span><span class="cmdb-mono">{{ target.username }}</span></div>
+    {% else %}
+    {{ cds.text_input('username', 'ユーザー名', values.username, helper='3〜64 文字の英数字と . _ @ -（あとから変更できません）', attrs='required autocapitalize="none" spellcheck="false"') }}
+    {% endif %}
+    {{ cds.text_input('display_name', '表示名', values.display_name, helper='画面の右上や変更者の表示に使います（任意）') }}
+    {{ cds.text_input('email', 'Google ログイン用のメールアドレス', values.email, 'email', 'この Google アカウントでログインできるようになります。空欄なら Google ログインは使えません。') }}
+    {{ cds.select('role', '権限', role_labels.items()|list, values.role, '管理者：アカウント管理と編集。編集者：デバイス情報の編集。閲覧者：見るだけ。') }}
+    {% if target %}
+    {{ cds.checkbox('active', '有効（チェックを外すとログインできなくなります）', values.active, attrs='disabled' if is_self else '') }}
+    {% if is_self %}<input type="hidden" name="active" value="1">{% endif %}
+    {% else %}
+    {{ cds.text_input('password', 'パスワード', '', 'password', min_password ~ ' 文字以上。Google ログインだけにする場合は空欄', attrs='autocomplete="new-password"') }}
+    {{ cds.text_input('confirm', 'パスワード（確認）', '', 'password', attrs='autocomplete="new-password"') }}
+    {% endif %}
+    <div class="cmdb-form-actions">
+      <cds-button kind="ghost" href="/admin/users" link-role="link">キャンセル</cds-button>
+      <cds-button type="submit">{% if target %}変更を保存{% else %}アカウントを作成{% endif %}</cds-button>
+    </div>
+  </form>
+</section>
+
+{% if target %}
+<section class="cds--tile cmdb-tile">
+  <h2 class="cmdb-tile__title">パスワード</h2>
+  <form method="post" action="/admin/users/{{ target.id }}/password" class="cmdb-form cmdb-tile__body">
+    <p class="cmdb-muted">{% if target.has_password %}パスワードは設定済みです。設定し直すと、このアカウントのログインはすべて解除されます。{% else %}パスワードは未設定です（Google ログインのみ）。{% endif %}</p>
+    <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    {{ cds.text_input('password', '新しいパスワード', '', 'password', min_password ~ ' 文字以上', id='f-reset-password', attrs='autocomplete="new-password"') }}
+    {{ cds.text_input('confirm', '新しいパスワード（確認）', '', 'password', id='f-reset-confirm', attrs='autocomplete="new-password"') }}
+    <div class="cmdb-form-actions">
+      <cds-button type="submit" kind="tertiary">パスワードを設定</cds-button>
+      {% if target.has_password and target.email %}
+      <cds-button type="submit" name="remove" value="1" kind="ghost">パスワードを外す（Google ログインのみにする）</cds-button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+{% if not is_self %}
+<section class="cds--tile cmdb-tile">
+  <h2 class="cmdb-tile__title">アカウントの削除</h2>
+  <form method="post" action="/admin/users/{{ target.id }}/delete" class="cmdb-form cmdb-tile__body">
+    <p class="cmdb-muted">削除すると元に戻せません。一時的に止めるだけなら、上の「有効」のチェックを外してください。</p>
+    <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    {{ cds.text_input('confirm_username', '確認のため、ユーザー名「' ~ target.username ~ '」を入力', '', attrs='autocomplete="off" autocapitalize="none" spellcheck="false"') }}
+    <div class="cmdb-form-actions"><cds-button type="submit" kind="danger">アカウントを削除</cds-button></div>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
