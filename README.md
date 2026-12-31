@@ -7,12 +7,13 @@ Open-AudIT 6.0.4 を Docker（Apache / PHP / MariaDB 11.4 / Certbot）で構築�
 ## 主な特徴
 
 * **ドメイン・設定の一元管理:** `.env` を編集するだけで Apache VirtualHost、CodeIgniter 4 の `app.baseURL`、Certbot の対象ドメイン（`DOMAIN` / `CMDB_DOMAIN`）が自動で切り替わります。
-* **管理画面と監査受信の分離制御:**
-  * Open-AudIT 管理画面（Web UI / ログイン等）は `ALLOWED_IPS` および任意の Basic 認証（`ENABLE_BASIC_AUTH`）で保護します。
-    * サーバー自身（`127.0.0.1` / `::1`）からのアクセスは常に許可し、Basic 認証も不要です（CMDB からの API 呼び出し用）。
-  * 監視対象サーバーからの監査データ送信（`POST /index.php/input/devices` 等）は `AUDIT_ALLOWED_IPS` により独立して許可できます（Basic 認証不要）。
-* **独自 CMDB Web UI（`open-audit-cmdb`）の同梱:**
-  * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開し、`CMDB_ALLOWED_IPS` で個別にアクセス制御できます。
+* **CMDB は任意:** 標準では Open-AudIT だけを起動します。`.env` の `COMPOSE_PROFILES=cmdb` で CMDB も起動・公開します。あとから有効にすることもできます（「CMDB を後から有効にする」）。
+* **画面と監査受信の分離制御:**
+  * Open-AudIT と CMDB の画面は、共通の `ALLOWED_IPS` で接続元の IP を制限します。ログインはそれぞれの画面で行います（Apache の Basic 認証は使いません）。
+    * サーバー自身（`127.0.0.1` / `::1`）からのアクセスは常に許可します（CMDB からの API 呼び出し用）。
+  * 監視対象サーバーからの監査データ送信（`POST /index.php/input/devices` 等）は `AUDIT_ALLOWED_IPS` により独立して許可できます。
+* **独自 CMDB Web UI（`open-audit-cmdb`）の同梱（任意）:**
+  * サブドメイン（例: `cmdb.noqlix.com`）で Apache からリバースプロキシ公開します。アクセス制限は Open-AudIT と同じ `ALLOWED_IPS` です。
   * **ログインとアカウント管理:** CMDB 独自のアカウント（管理者・編集者・閲覧者）でログインします。ユーザー名とパスワードのほか、管理者が登録したメールアドレスの Google アカウントでもログインできます（Google SSO、任意）。管理者は画面からアカウントを追加・変更・無効化・削除できます。
   * 閲覧・検索は MariaDB の読み取り専用ユーザー（`cmdb_read`）で直接参照するため、カスタムフィールド（`project`, `client`, `agent`, `xmonhost` 等）を含む複合絞り込みが高速に動作します。
   * 見た目はデザインシステム「CMDB Console」（IBM Carbon Design System v11 のライトテーマ Gray 10 をもとにした CMDB 用の規約）に合わせ、部品は Carbon 公式のものを使っています。ヘッダー帯とメニュー・パンくず・リンク・タブ・ボタン・検索欄・入力欄・選択欄・チェックボックス・タグ（絞り込みの×付きのタグを含む）・ページ送り・通知・「表の設定」の小窓・一括編集の窓（モーダル）は、全画面で `@carbon/web-components` の `<cds-*>` タグです。表は、列ごとの検索の行を保つため `@carbon/styles` のクラス名（`cds--`）を付けた HTML のままにしています（`<cds-table>` は見出しの行が1本だけの前提のため）。タイル（白い面）と詳細の属性の表は、詰めて読みやすくするため `cds--tile`・`cds--structured-list` のままにしています。表示する情報は Open-AudIT 標準のデバイス画面と同じです（フォント・ライブラリはすべて同梱し CDN 不使用）。
@@ -42,7 +43,7 @@ open-audit-docker/
 ├── db-backup.sh                    # 日次バックアップ実行スクリプト
 ├── init-letsencrypt.sh             # Let's Encrypt 初回SSL証明書取得スクリプト（マルチドメイン対応）
 ├── .claude/skills/cmdb-design-system/  # Claude Code 用のデザインシステム「CMDB Console」の写し（正本は claude.ai。画面を作る・直すときの決まり）
-├── auth/                           # Basic認証用 .htpasswd 配置ディレクトリ
+├── enable-cmdb.sh                  # Open-AudIT だけの環境で、あとから CMDB を有効にするスクリプト
 ├── backups/                        # バックアップ出力先ディレクトリ
 ├── open-audit/
 │   ├── Dockerfile                  # Open-AudIT 6.0.4 イメージ定義（mod_proxy有効化済み）
@@ -75,7 +76,7 @@ open-audit-docker/
 | サービス名 | コンテナ名 | 役割 |
 |---|---|---|
 | `open-audit` | `open-audit-web` | Open-AudIT 6.0.4 本体（Apache / PHP）＋ CMDB リバースプロキシ |
-| `open-audit-cmdb` | `open-audit-cmdb` | 独自 CMDB Web UI（FastAPI / Carbon Design System / DataTables、ホストネットワークで `127.0.0.1:8000` のみ待ち受け） |
+| `open-audit-cmdb` | `open-audit-cmdb` | 任意（`COMPOSE_PROFILES=cmdb` のときだけ起動）。独自 CMDB Web UI（FastAPI / Carbon Design System / DataTables、ホストネットワークで `127.0.0.1:8000` のみ待ち受け） |
 | `db` | `open-audit-db` | MariaDB 11.4（`127.0.0.1:3306`） |
 | `certbot` | `open-audit-certbot` | Let's Encrypt 証明書の自動更新 |
 | `db-backup` | `open-audit-backup` | DB・設定ファイルの日次バックアップ |
@@ -92,9 +93,9 @@ CMDB（`open-audit-cmdb`）の現在の仕様です。機能を変更したと�
 | デザイン | デザインシステム「CMDB Console」（IBM Carbon v11 Gray 10 ベース、ヘッダー帯だけ Gray 100）。トークン（色・文字・余白・サイズ）は Carbon の CSS 変数 `--cds-*`。`app/static/css/cmdb.css` は CMDB 固有の配置だけを持つ。状態表示・タグの対応表は `app/ui.py` と `app/static/js/cmdb.js`。部品の書き方と確認項目は `.claude/skills/cmdb-design-system/`（正本の写し）に従う。部品を足すときは `carbon/web-components.js` か `carbon/carbon.scss` に追加して作り直す（`carbon/README.md`） |
 | 読み取り | MariaDB に読み取り専用ユーザー `cmdb_read` で直接接続（`app/db.py`）。書き込みは一切しない |
 | 書き込み | Open-AudIT の JSON API（`PATCH /index.php/devices/{id}`）経由のみ（`app/oa_api.py`）。`OA_API_USER` / `OA_API_PASS` が空なら閲覧専用 |
-| 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`CMDB_ALLOWED_IPS`。Basic 認証は任意で、ログイン機能があるため通常は不要） |
+| 公開 | ホストネットワークで `127.0.0.1:${CMDB_PORT}` に待ち受け、Apache の `CMDB_DOMAIN` VirtualHost からリバースプロキシ（`ALLOWED_IPS`、Open-AudIT と共通）。`COMPOSE_PROFILES` に `cmdb` があるときだけ、コンテナの起動と VirtualHost の公開をする |
 | ログイン | CMDB 独自のアカウント。`cmdb_data` ボリュームの SQLite（`/data/cmdb.sqlite3`）に保存し、Open-AudIT の DB には書き込まない（`app/auth.py`） |
-| API 接続先 | `https://127.0.0.1`（`Host: ${DOMAIN}`、証明書検証なし）。127.0.0.1 / ::1 からのアクセスは Open-AudIT の `ALLOWED_IPS`・Basic 認証の対象外 |
+| API 接続先 | `https://127.0.0.1`（`Host: ${DOMAIN}`、証明書検証なし）。127.0.0.1 / ::1 からのアクセスは `ALLOWED_IPS` の制限を受けない |
 | アイコン | Open-AudIT コンテナ内の画像を Apache が `/oa/icons/`・`/oa/device_images/` として配信 |
 | 静的ファイル | テンプレートは `static_url()` で `?v=<内容のハッシュ>` 付き URL を出力し、長期キャッシュ（immutable）。ハッシュなしの URL は `no-cache`、HTML は `no-store`。更新後に古い JS が使われることはない |
 
@@ -194,7 +195,7 @@ Open-AudIT 6.0.4 Community の標準デバイス画面で編集できる項目�
 ### 前提条件
 
 * Linux サーバー（Docker Engine / Docker Compose プラグイン導入済み）
-* 使用するドメイン（`DOMAIN` および `CMDB_DOMAIN`）の DNS A レコードがサーバーのグローバル IP を向いていること
+* 使用するドメイン（`DOMAIN`、CMDB を使うなら `CMDB_DOMAIN` も）の DNS A レコードがサーバーのグローバル IP を向いていること
 * ファイアウォール等で TCP `80` / `443` 番ポートが開放されていること
 
 ### 1. リポジトリの取得と `.env` の作成
@@ -206,34 +207,44 @@ cp .env.example .env
 vi .env
 ```
 
-`.env` で環境に合わせて以下を設定してください。
+`.env` で環境に合わせて以下を設定してください。`.env.example` は「共通」「Open-AudIT」「CMDB」の順に並んでいます。
+
+**共通**
+
+| 変数名 | 説明 | 設定例 |
+|---|---|---|
+| `TZ` | タイムゾーン | `Asia/Tokyo` |
+| `LETSENCRYPT_EMAIL` | Let's Encrypt の登録メールアドレス | `admin@example.com` |
+| `COMPOSE_PROFILES` | 起動する機能。CMDB も使うなら `cmdb`。空なら Open-AudIT だけ | `cmdb` |
+| `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` / `DB_ROOT_PASS` | MariaDB の接続情報（`DB_NAME` は `openaudit` のまま） | 任意の強固なパスワード |
+| `ALLOWED_IPS` | Open-AudIT と CMDB の画面を開ける IP/CIDR（スペース区切り。全許可は `all`） | `"203.0.113.10 198.51.100.0/24"` |
+| `BACKUP_INTERVAL` / `BACKUP_RETENTION_DAYS` | バックアップの間隔と保存日数 | `24h` / `14` |
+
+**Open-AudIT**
 
 | 変数名 | 説明 | 設定例 |
 |---|---|---|
 | `DOMAIN` | Open-AudIT にアクセスする FQDN | `audit.example.com` |
-| `DB_NAME` / `DB_USER` / `DB_PASS` / `DB_ROOT_PASS` | MariaDB の接続情報 | 任意の強固なパスワード |
-| `ALLOWED_IPS` | Open-AudIT 管理画面の許可 IP（スペース区切り。全許可は `all`） | `"203.0.113.10 198.51.100.0/24"` |
+| `OPEN_AUDIT_TAG` | Open-AudIT のバージョンタグ | `Open-AudIT_6.0.4` |
 | `AUDIT_ALLOWED_IPS` | 監査データ POST 送信元の許可 IP（全許可は `all`） | `"all"` |
-| `ENABLE_BASIC_AUTH` | Open-AudIT 管理画面の Basic 認証有効化（`true` / `false`） | `false` |
-| `CMDB_DOMAIN` | 独自 CMDB Web UI にアクセスする FQDN（空なら無効） | `cmdb.example.com` |
+
+**CMDB**（`COMPOSE_PROFILES=cmdb` のときだけ使う）
+
+| 変数名 | 説明 | 設定例 |
+|---|---|---|
+| `CMDB_DOMAIN` | CMDB にアクセスする FQDN | `cmdb.example.com` |
 | `CMDB_PORT` | ホスト内部で CMDB が待ち受けるポート | `8000` |
-| `CMDB_ALLOWED_IPS` | CMDB 画面の許可 IP（スペース区切り） | `"127.0.0.1 ::1 203.0.113.10"` |
-| `CMDB_ENABLE_BASIC_AUTH` | CMDB 画面の Basic 認証有効化（`true` / `false`）。CMDB のログイン機能があるため通常は `false` | `false` |
-| `CMDB_DB_USER` / `CMDB_DB_PASS` | CMDB が使用する MariaDB Read-Only ユーザー情報 | `cmdb_read` / 任意のパスワード |
-| `OA_API_USER` / `OA_API_PASS` | CMDB からデバイス情報を編集するための Open-AudIT アカウント（`org_admin` ロール）。空なら閲覧専用 | `cmdb_api` / 任意 |
+| `CMDB_DB_USER` / `CMDB_DB_PASS` | CMDB が使う MariaDB の読み取り専用ユーザー（導入手順 4） | `cmdb_read` / 任意のパスワード |
+| `OA_API_USER` / `OA_API_PASS` | CMDB からデバイス情報を編集するための Open-AudIT アカウント（`org_admin` ロール、導入手順 6）。空なら閲覧専用 | `cmdb_api` / 任意 |
 | `CMDB_SECRET_KEY` | CMDB のセッション Cookie の署名鍵。空なら自動生成して `cmdb_data` ボリュームに保存 | `openssl rand -base64 48` の出力 |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google ログイン用の OAuth クライアント（導入手順 8）。空なら Google ログインは表示しない | 任意 |
 | `GOOGLE_ALLOWED_DOMAINS` | Google ログインを許可するドメイン（カンマ区切り）。空ならドメインを問わない（登録済みのメールアドレスだけ） | `example.co.jp` |
-| `TZ` | タイムゾーン | `Asia/Tokyo` |
 
-### 2. （任意）Basic 認証ファイルの作成
+### 2. CMDB を使うかどうか決める
 
-`ENABLE_BASIC_AUTH=true` または `CMDB_ENABLE_BASIC_AUTH=true` にする場合は、`auth/.htpasswd` を作成します。
-
-```bash
-# httpd-tools (RHEL系) または apache2-utils (Debian系) の htpasswd を使用
-htpasswd -c auth/.htpasswd <ユーザー名>
-```
+* Open-AudIT だけ使う場合は、`COMPOSE_PROFILES` を空のままにします。CMDB の項目は空でかまいません。手順 4・6・7・8 は不要です。
+* CMDB も使う場合は、`COMPOSE_PROFILES=cmdb` にして CMDB の項目を設定します。
+* あとから CMDB を使い始めることもできます（「CMDB を後から有効にする」）。
 
 ### 3. コンテナのビルドと起動
 
@@ -242,9 +253,9 @@ docker compose up -d --build
 docker compose ps
 ```
 
-初回起動時は `entrypoint.sh` が MariaDB の起動を待機し、初期スキーマ投入と一時的な自己署名証明書（ダミー証明書）の作成を自動で行います。全コンテナが `Up`（`db` は `healthy`）になっていることを確認してください。
+`COMPOSE_PROFILES` に `cmdb` があれば CMDB も起動します。初回起動時は `entrypoint.sh` が MariaDB の起動を待機し、初期スキーマ投入と一時的な自己署名証明書（ダミー証明書）の作成を自動で行います。全コンテナが `Up`（`db` は `healthy`）になっていることを確認してください。
 
-### 4. MariaDB に CMDB 用 Read-Only ユーザーを作成
+### 4. （CMDB を使う場合）MariaDB に CMDB 用 Read-Only ユーザーを作成
 
 `open-audit-cmdb` からデータベースを安全に参照するため、`SELECT` 権限のみを持つ専用ユーザーを作成します。
 
@@ -262,29 +273,19 @@ docker compose exec -T db mariadb -u root -p"${DB_ROOT_PASS}" -e "
 
 #### 新規構築時（初回取得）
 
-`CMDB_DOMAIN` が `.env` に設定されていれば、`DOMAIN` と `CMDB_DOMAIN` のマルチドメイン証明書を自動取得します。
+`COMPOSE_PROFILES=cmdb` なら、`DOMAIN` と `CMDB_DOMAIN` の両方を含む証明書を取得し、CMDB も起動します。Open-AudIT だけなら `DOMAIN` の証明書だけを取得します。
 
 ```bash
 ./init-letsencrypt.sh
 ```
 
-#### 既存の Open-AudIT 環境へ後から `CMDB_DOMAIN` を追加する場合
+#### 既存の Open-AudIT 環境へ後から CMDB を追加する場合
 
-```bash
-set -a && source .env && set +a
-docker compose run --rm --entrypoint certbot certbot certonly \
-  --webroot -w /var/www/certbot \
-  --cert-name "${DOMAIN}" \
-  --expand \
-  -d "${DOMAIN}" \
-  -d "${CMDB_DOMAIN}"
+「CMDB を後から有効にする」の `./enable-cmdb.sh` で、証明書に `CMDB_DOMAIN` を追加します。
 
-docker compose exec open-audit apache2ctl graceful
-```
+完了後、`https://<DOMAIN>/`（CMDB を使うなら `https://<CMDB_DOMAIN>/` も）にブラウザでアクセスし、正規の SSL 証明書で画面が表示されることを確認します。
 
-完了後、`https://<DOMAIN>/` および `https://<CMDB_DOMAIN>/` にブラウザでアクセスし、正規の SSL 証明書で画面が表示されることを確認します。
-
-### 6. （任意）CMDB 編集用の Open-AudIT アカウントを作成
+### 6. （CMDB を使う場合・任意）CMDB 編集用の Open-AudIT アカウントを作成
 
 CMDB からデバイス情報を編集する場合は、Open-AudIT に専用アカウントを作成します。
 
@@ -300,7 +301,7 @@ docker compose up -d --force-recreate open-audit-cmdb
 
 CMDB のヘッダー帯右端が「編集できます（Open-AudIT 経由で保存）」になり、デバイス詳細に「編集」ボタン、一覧に行選択のチェックボックスが表示されれば有効です。Edit Log 上の変更者はこのアカウントになるため、実際の操作者は `docker compose logs open-audit-cmdb | grep cmdb.edits` で確認できます。
 
-### 7. CMDB の最初の管理者アカウントを作成
+### 7. （CMDB を使う場合）CMDB の最初の管理者アカウントを作成
 
 CMDB はログインが必要です。最初の管理者だけはコマンドで作成し、以降のアカウントは画面（アカウント管理）から追加します。
 
@@ -313,7 +314,7 @@ docker compose exec open-audit-cmdb python -m app.manage create-user admin --rol
 * Google ログインも使う人には、アカウントに「Google ログイン用のメールアドレス」を登録します。パスワードを空にすると Google ログインだけのアカウントになります。
 * パスワードを忘れた場合：`docker compose exec open-audit-cmdb python -m app.manage set-password <ユーザー名>`
 
-### 8. （任意）Google ログインの設定
+### 8. （CMDB を使う場合・任意）Google ログインの設定
 
 1. [Google Cloud コンソール](https://console.cloud.google.com/) でプロジェクトを選び（なければ作成）、「API とサービス」→「OAuth 同意画面」を設定します。社内だけで使う場合は、Google Workspace の「内部」を選ぶと組織外の人は同意画面に進めません。
 2. 「API とサービス」→「認証情報」→「認証情報を作成」→「OAuth クライアント ID」を選び、種類は「ウェブ アプリケーション」にします。
@@ -367,23 +368,59 @@ git fetch origin
 git checkout <ブランチ名>
 git pull --ff-only origin <ブランチ名>
 git log --oneline -3   # 最新のコミットになっているか確認
-docker compose up -d --build --force-recreate open-audit open-audit-cmdb
+docker compose up -d --build --force-recreate
 ```
 
-`.env` は Git 管理外のため pull では変わりません。新しい設定項目は `.env.example` と見比べて追記します。
+`.env` は Git 管理外のため pull では変わりません。新しい設定項目は `.env.example` と見比べて追記します。`docker compose up` にサービス名を付けずに実行すると、`COMPOSE_PROFILES` で有効な機能だけが起動します（`open-audit-cmdb` と名前を書くと、無効でも起動してしまうので注意）。
+
+**CMDB を任意にし、Basic 認証をなくした版（2026-12）へ更新する場合：** `.env` の書き換えが必要です。`.env.example` の並び（共通・Open-AudIT・CMDB）に合わせて書き直すと見やすくなります。
+
+1. CMDB を使っているなら `COMPOSE_PROFILES=cmdb` を追加します。**追加しないと CMDB の画面が公開されなくなります。**
+2. `ENABLE_BASIC_AUTH`・`CMDB_ENABLE_BASIC_AUTH`・`CMDB_ALLOWED_IPS` を削除します。CMDB の IP 制限は `ALLOWED_IPS` に統一されたので、CMDB だけに許可していた IP があれば `ALLOWED_IPS` に足します。残っていると `open-audit` の起動ログに警告が出ます（動作はします）。
+3. `auth/` フォルダ（`.htpasswd`）は使われなくなりました。不要なら削除します。
+4. 上のコマンドで再作成し、`docker compose ps` で CMDB（使う場合）を含めて `Up` になっていることを確認します。
 
 **ログイン機能を追加した版（2026-12）へ更新する場合：** 更新後は CMDB にログインが必要になります。
 
-1. `.env` に `CMDB_SECRET_KEY`（任意）と、Google ログインを使う場合は `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_ALLOWED_DOMAINS` を追記し、CMDB の Basic 認証が不要なら `CMDB_ENABLE_BASIC_AUTH=false` にします。
+1. `.env` に `CMDB_SECRET_KEY`（任意）と、Google ログインを使う場合は `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_ALLOWED_DOMAINS` を追記します。
 2. 上のコマンドで `open-audit` と `open-audit-cmdb` を再作成します（新しいボリューム `cmdb_data` が作られます）。
 3. 導入手順 7 のコマンドで最初の管理者を作成し、アカウント管理からほかの人のアカウントを追加します。
 
 ### `.env`（IP 制限やドメイン、CMDB 設定）を変更した場合
 
 ```bash
-docker compose up -d --force-recreate open-audit open-audit-cmdb
+docker compose up -d --force-recreate
 docker compose exec open-audit apache2ctl configtest
 ```
+
+### CMDB を後から有効にする
+
+Open-AudIT だけで運用している環境で CMDB を使い始めるときの手順です。
+
+1. `CMDB_DOMAIN` の DNS A レコードをサーバーに向けます。
+2. `.env` に `COMPOSE_PROFILES=cmdb` と、CMDB の項目（`CMDB_DOMAIN`・`CMDB_DB_PASS` など）を書きます。
+3. 導入手順 4 で読み取り専用の DB ユーザーを作ります。
+4. スクリプトを実行します。先に `--dry-run` で証明書の取得をテストできます（何も変えません）。
+
+   ```bash
+   ./enable-cmdb.sh --dry-run
+   ./enable-cmdb.sh
+   ```
+
+   スクリプトは、Open-AudIT（Apache）を設定し直して CMDB の VirtualHost を足し、今の証明書に `CMDB_DOMAIN` を追加（`--expand`）してから、CMDB のコンテナをビルドして起動します。
+5. 導入手順 7 で最初の管理者を作ります。編集機能（手順 6）と Google ログイン（手順 8）は必要に応じて設定します。
+
+### CMDB を止める
+
+1. `.env` の `COMPOSE_PROFILES` から `cmdb` を消します。
+2. CMDB のコンテナを止めて削除し、Open-AudIT を設定し直します（CMDB の VirtualHost が外れます）。
+
+   ```bash
+   docker compose --profile cmdb rm -sf open-audit-cmdb
+   docker compose up -d --force-recreate open-audit
+   ```
+
+CMDB のアカウント（`cmdb_data` ボリューム）と DB ユーザーは残るので、もう一度有効にすれば元どおり使えます。
 
 ### `open-audit/` または `open-audit-cmdb/` 配下のコードを変更した場合
 
@@ -425,7 +462,7 @@ CMDB_BASE_URL=https://<テスト用の CMDB> CMDB_ADMIN_USER=admin CMDB_ADMIN_PA
 
 ```bash
 # シェルスクリプト構文チェック
-for f in db-backup.sh init-letsencrypt.sh open-audit/entrypoint.sh scripts/audit_linux.sh; do
+for f in db-backup.sh init-letsencrypt.sh enable-cmdb.sh open-audit/entrypoint.sh scripts/audit_linux.sh; do
   bash -n "$f" && echo "OK: $f"
 done
 

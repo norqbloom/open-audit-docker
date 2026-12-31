@@ -23,9 +23,16 @@ if [[ "${DOMAIN}" == *"example.com"* ]] || [[ "${LETSENCRYPT_EMAIL}" == *"exampl
     exit 1
 fi
 
+# CMDB は COMPOSE_PROFILES に cmdb があるときだけ有効（そのときだけ CMDB_DOMAIN の証明書も取る）
+CMDB_ENABLED=false
+case ",${COMPOSE_PROFILES:-}," in
+    *,cmdb,*) CMDB_ENABLED=true ;;
+esac
+
 DOMAIN_ARGS=(-d "${DOMAIN}")
 TARGET_DOMAINS="${DOMAIN}"
-if [ -n "${CMDB_DOMAIN:-}" ]; then
+if [ "${CMDB_ENABLED}" = "true" ]; then
+    : "${CMDB_DOMAIN:?ERROR: COMPOSE_PROFILES に cmdb がありますが、.env の CMDB_DOMAIN が空です}"
     if [[ "${CMDB_DOMAIN}" == *"example.com"* ]]; then
         echo "ERROR: CMDB_DOMAIN がサンプル値 (example.com) のままです。.env を編集してください。" >&2
         exit 1
@@ -35,8 +42,6 @@ if [ -n "${CMDB_DOMAIN:-}" ]; then
 fi
 
 echo "1. DB と Open-AudIT (Apache) をビルド・起動します..."
-mkdir -p ./auth
-touch ./auth/.gitkeep
 docker compose up -d --build db open-audit
 
 echo "2. open-audit コンテナの起動完了を待機しています..."
@@ -88,11 +93,14 @@ docker compose run --rm --entrypoint certbot certbot certonly \
     --no-eff-email \
     --non-interactive
 
-echo "5. Apache に本番証明書を反映し、CMDB・certbot・db-backup コンテナを起動します..."
+echo "5. Apache に本番証明書を反映し、残りのコンテナ（certbot・db-backup、CMDB が有効なら CMDB）を起動します..."
 docker compose exec open-audit apache2ctl graceful
-docker compose up -d --build open-audit-cmdb certbot db-backup
+# 有効なプロファイル（COMPOSE_PROFILES）のサービスだけが起動する
+docker compose up -d --build
 
 echo "完了: https://${DOMAIN} でアクセス可能です。"
-if [ -n "${CMDB_DOMAIN:-}" ]; then
-    echo "CMDB: https://${CMDB_DOMAIN} でアクセス可能です。"
+if [ "${CMDB_ENABLED}" = "true" ]; then
+    echo "CMDB: https://${CMDB_DOMAIN} でアクセス可能です（README の導入手順 4・7 で DB ユーザーと最初の管理者を作成してください）。"
+else
+    echo "CMDB は無効です。後から使うときは README の「CMDB を後から有効にする」を見てください。"
 fi
